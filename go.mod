@@ -1,11 +1,11 @@
 module github.com/cychiang/xp-provider-gen
 
-go 1.26.11
+go 1.26.12
 
 require (
-	github.com/spf13/afero v1.15.0
+	github.com/spf13/afero v1.16.1
 	github.com/spf13/cobra v1.10.2
-	golang.org/x/mod v0.43.0
+	golang.org/x/mod v0.44.0
 	sigs.k8s.io/kubebuilder/v4 v4.16.0
 	sigs.k8s.io/yaml v1.6.0
 )
@@ -16,9 +16,9 @@ require (
 	github.com/inconshreveable/mousetrap v1.1.0 // indirect
 	github.com/spf13/pflag v1.1.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
-	golang.org/x/sync v0.24.0 // indirect
-	golang.org/x/text v0.41.0 // indirect
-	golang.org/x/tools v0.52.0 // indirect
+	golang.org/x/sync v0.25.0 // indirect
+	golang.org/x/text v0.42.0 // indirect
+	golang.org/x/tools v0.53.0 // indirect
 	k8s.io/apimachinery v0.37.0 // indirect
 	k8s.io/klog/v2 v2.140.0 // indirect
 	k8s.io/utils v0.0.0-20260626114624-be93311217bd // indirect
