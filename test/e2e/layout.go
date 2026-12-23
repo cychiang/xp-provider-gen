@@ -43,7 +43,6 @@ func nativeKindLayout(kind string) []string {
 	return []string{
 		"apis/" + group + "/" + apiVersion + "/" + lower + "_types.go",
 		"internal/controller/" + lower + "/external.go",
-		"internal/controller/" + lower + "/external_test.go",
 		"internal/controller/" + lower + "/wiring.go",
 		"examples/" + group + "/" + lower + ".yaml",
 		"test/behavior/" + lower + "-pause/chainsaw-test.yaml",
