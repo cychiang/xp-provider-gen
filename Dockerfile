@@ -1,4 +1,4 @@
-FROM golang:1.26.11-alpine AS builder
+FROM golang:1.26.12-alpine AS builder
 
 # The official golang images set GOTOOLCHAIN=local, so the base image tag has to
 # be at least as new as go.mod's go directive or `go mod download` refuses to
@@ -31,7 +31,7 @@ RUN CGO_ENABLED=0 GOOS=linux go build \
     ./cmd/xp-provider-gen
 
 # Final image
-FROM alpine:3.24
+FROM alpine:3.25
 
 # Install dependencies
 RUN apk --no-cache add ca-certificates git
