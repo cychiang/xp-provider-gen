@@ -290,7 +290,7 @@ func newUpdateFixture(t *testing.T) *updateFixture {
 	if err := renderToMemFS(st.Config(), meta, machinery.Filesystem{FS: mem}); err != nil {
 		t.Fatalf("renderToMemFS: %v", err)
 	}
-	if _, err := core.Apply(mem, fx.fs, true); err != nil {
+	if _, err := core.Apply(mem, fx.fs, nil); err != nil {
 		t.Fatalf("seeding project: %v", err)
 	}
 	fx.write(t, "go.mod", "module github.com/example/provider-test\n\ngo "+staleGoDirective+"\n")
@@ -504,5 +504,35 @@ func TestRunCreateTest_ScaffoldsOnceThenRefuses(t *testing.T) {
 	}
 	if got := fx.read(t, testPath); got != first+"# edited\n" {
 		t.Errorf("%s changed by the refused rerun", testPath)
+	}
+}
+
+// A test create api seeds matches the stub beside it. An author who has replaced
+// the stub, and never had the test, must not get one that fails.
+func TestRunUpdateDoesNotAddATestTheProjectLacks(t *testing.T) {
+	const (
+		testFile = "internal/controller/widget/external_test.go"
+		seam     = "internal/provider/options.go"
+	)
+	fx := newUpdateFixture(t)
+	for _, rel := range []string{testFile, seam} {
+		if err := fx.fs.Remove(rel); err != nil {
+			t.Fatalf("removing %s: %v", rel, err)
+		}
+	}
+	fx.commit(t)
+
+	out := captureStdout(t, func() {
+		if err := runUpdate(t.Context(), fx.fs, updateOptions{}); err != nil {
+			t.Fatalf("runUpdate: %v", err)
+		}
+	})
+	if !strings.Contains(out, "Not seeded") || !strings.Contains(out, testFile) {
+		t.Errorf("update does not report that it left out %s:\n%s", testFile, out)
+	}
+	for rel, want := range map[string]bool{testFile: false, seam: true} {
+		if got, err := afero.Exists(fx.fs, rel); err != nil || got != want {
+			t.Errorf("%s exists after update = %t (err %v), want %t", rel, got, err, want)
+		}
 	}
 }

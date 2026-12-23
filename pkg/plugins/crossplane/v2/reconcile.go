@@ -122,7 +122,7 @@ func (r updateResult) print(w io.Writer, lastVersion, curVersion string, verbose
 			"if this file is yours, remove the header\n", rel)
 	}
 	if len(r.Unseeded) > 0 {
-		fmt.Fprintf(w, "Not seeded (user-owned; update does not recreate these on an upjet provider): %s\n",
+		fmt.Fprintf(w, "Not seeded (user-owned, and update does not create these): %s\n",
 			strings.Join(r.Unseeded, ", "))
 	}
 	if verbose {

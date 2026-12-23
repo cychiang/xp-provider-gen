@@ -235,7 +235,7 @@ func writeInit(dst afero.Fs, cfg config.Config, o initOptions) (*core.PluginConf
 	if err := engine.Render(machinery.Filesystem{FS: mem}, cfg, flavor, upjet, nil, engine.ScopeInit, nil); err != nil {
 		return nil, err
 	}
-	result, err := core.Apply(mem, dst, true)
+	result, err := core.Apply(mem, dst, nil)
 	if err != nil {
 		return nil, fmt.Errorf("writing scaffold: %w", err)
 	}

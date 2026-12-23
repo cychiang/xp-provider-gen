@@ -24,8 +24,9 @@ knowable before the Terraform schema is generated. After `make generate`:
 2. Resolve any `${...}` Terraform interpolations (e.g. `file()`,
    `filebase64()`) — the scraped doc example does not resolve them for you, and applying it
    as-is silently produces garbage field values, not an error.
-3. Keep `namespace: crossplane-system` and `providerConfigRef: {name: default,
-   kind: ProviderConfig}` — that's where the scaffolded credentials Secret and
+3. Keep `namespace: crossplane-system` and add `providerConfigRef: {name: default,
+   kind: ProviderConfig}` under `spec`. Without it the resource looks for a
+   ClusterProviderConfig, which this scaffold does not create. That namespace is where the scaffolded credentials Secret and
    ProviderConfig live. Worked example:
    [docs/upjet-provider.md §6](https://github.com/cychiang/xp-provider-gen/blob/main/docs/upjet-provider.md#6-worked-example-managing-a-configmap-with-hashicorpkubernetes).
 4. Add `uptest.upbound.io/timeout` and `uptest.upbound.io/conditions:

@@ -73,6 +73,7 @@ func (f *Flavor) Stages() []Stage {
 		{Name: cmdInit, Run: f.Scaffold},
 		{Name: "create-api", Run: f.CreateAPIStage},
 		{Name: "generate", Run: f.Generate},
+		{Name: "repeat-scaffold", When: Case.Head, Run: stageRepeatScaffold},
 		{Name: "user-logic", Run: f.UserLogic},
 		// stock-e2e works on a clone made before it starts, so the update stages
 		// that run beside it share nothing with it but the cluster name:

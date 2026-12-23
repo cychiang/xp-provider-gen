@@ -1,0 +1,103 @@
+{{ .Boilerplate }}
+
+package {{ .Resource.Kind | lower }}
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/crossplane/crossplane-runtime/v2/pkg/meta"
+	"github.com/crossplane/crossplane-runtime/v2/pkg/reconciler/managed"
+	"github.com/google/go-cmp/cmp"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+
+	"{{ .Repo }}/apis/{{ .Resource.Group }}/{{ .Resource.Version }}"
+	"{{ .Repo }}/internal/provider"
+)
+
+// THIS FILE IS YOURS. It tests the example logic in external.go, so change the
+// two together: replace provider.Client with a fake of your API and add a case
+// for each state it can be in.
+
+func TestObserve(t *testing.T) {
+	deleted := metav1.NewTime(time.Unix(0, 0))
+	created := map[string]string{meta.AnnotationKeyExternalName: "external"}
+
+	cases := map[string]struct {
+		annotations map[string]string
+		deletedAt   *metav1.Time
+		observed    string
+		want        managed.ExternalObservation
+	}{
+		"NotCreatedYet": {want: managed.ExternalObservation{}},
+		"Drifted": {
+			annotations: created,
+			observed:    "old",
+			want:        managed.ExternalObservation{ResourceExists: true},
+		},
+		"UpToDate": {
+			annotations: created,
+			observed:    "desired",
+			want: managed.ExternalObservation{
+				ResourceExists:    true,
+				ResourceUpToDate:  true,
+				ConnectionDetails: managed.ConnectionDetails{},
+			},
+		},
+		"Deleted": {
+			annotations: created,
+			deletedAt:   &deleted,
+			observed:    "desired",
+			want:        managed.ExternalObservation{},
+		},
+	}
+	for name, tc := range cases {
+		t.Run(name, func(t *testing.T) {
+			cr := &{{ .Resource.Version }}.{{ .Resource.Kind }}{}
+			cr.SetAnnotations(tc.annotations)
+			cr.SetDeletionTimestamp(tc.deletedAt)
+			cr.Spec.ForProvider.ConfigurableField = "desired"
+			cr.Status.AtProvider.ConfigurableField = tc.observed
+
+			got, err := NewExternal(&provider.Client{}).Observe(context.Background(), cr)
+			if err != nil {
+				t.Fatalf("Observe: %v", err)
+			}
+			if diff := cmp.Diff(tc.want, got); diff != "" {
+				t.Errorf("Observe: -want, +got:\n%s", diff)
+			}
+		})
+	}
+}
+
+// After Create, and again after Update, the next Observe must find the resource
+// up to date. If it does not, the controller calls Update forever.
+func TestCreateAndUpdateConverge(t *testing.T) {
+	ctx := context.Background()
+	e := NewExternal(&provider.Client{})
+	cr := &{{ .Resource.Version }}.{{ .Resource.Kind }}{}
+
+	upToDate := func(after string) {
+		t.Helper()
+		o, err := e.Observe(ctx, cr)
+		if err != nil {
+			t.Fatalf("Observe after %s: %v", after, err)
+		}
+		if !o.ResourceExists || !o.ResourceUpToDate {
+			t.Fatalf("Observe after %s: exists %t, up to date %t; want both true", after, o.ResourceExists, o.ResourceUpToDate)
+		}
+	}
+
+	cr.Spec.ForProvider.ConfigurableField = "first"
+	if _, err := e.Create(ctx, cr); err != nil {
+		t.Fatalf("Create: %v", err)
+	}
+	upToDate("Create")
+
+	cr.Spec.ForProvider.ConfigurableField = "second"
+	if _, err := e.Update(ctx, cr); err != nil {
+		t.Fatalf("Update: %v", err)
+	}
+	upToDate("Update")
+}

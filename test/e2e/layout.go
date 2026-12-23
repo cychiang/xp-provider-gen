@@ -35,6 +35,11 @@ var (
 	}
 )
 
+// nativeKindTest is seeded by head only: the newest release predates it.
+func nativeKindTest(kind string) string {
+	return "internal/controller/" + strings.ToLower(kind) + "/external_test.go"
+}
+
 // nativeKindLayout is what create api adds for one native kind. The example is
 // the single source of a valid manifest for the kind: uptest's lifecycle input,
 // create-test's input and the docs.

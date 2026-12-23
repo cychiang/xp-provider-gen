@@ -53,6 +53,8 @@ dependencies:
     version: v0.7.0
   - module: google.golang.org/grpc
     version: v1.85.0
+  - module: k8s.io/api
+    version: v0.37.2
   - module: k8s.io/apiextensions-apiserver
     version: v0.37.2
     package: k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1
@@ -72,7 +74,5 @@ upjet_dependencies:
     version: v0.9.1
   - module: dario.cat/mergo
     version: v1.0.2
-  - module: k8s.io/api
-    version: v0.37.2
   - module: sigs.k8s.io/controller-tools
     version: v0.23.0
