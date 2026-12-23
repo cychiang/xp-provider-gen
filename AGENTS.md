@@ -104,6 +104,5 @@ reconsider.
 - [docs/development.md](docs/development.md) — environment, tooling, and workflow
 - [docs/testing.md](docs/testing.md) — run the unit tests and the e2e harness, and read its output
 - [.github/WORKFLOWS.md](.github/WORKFLOWS.md) — CI/CD pipelines
-- [docs/design/render-apply.md](docs/design/render-apply.md) — the proposal behind one render path and one write rule; implemented
 - [.agents/skills/xp-provider-gen/](.agents/skills/xp-provider-gen/) — using this tool to
   build a provider (author-facing; how to scaffold, configure and deploy either flavor)
