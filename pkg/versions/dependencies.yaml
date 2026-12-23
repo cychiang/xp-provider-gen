@@ -13,7 +13,7 @@
 # the Go this repo is built with (go.mod and the Dockerfile), so a provider Go
 # bump is this one line. `scripts/check-go-version` fails CI if this value
 # falls below what a pinned dependency below requires.
-go_version: "1.26.11"
+go_version: "1.27.5"
 
 # The Terraform CLI version an upjet-flavored provider uses to read its wrapped
 # provider's schema at `make generate`. This is not the author's call: the
@@ -28,12 +28,12 @@ terraform_version: "1.5.7"
 # The golangci-lint release generated providers lint with, and this repository
 # too: the Makefile and lint.yml read this key, and both flavors' make fragments
 # render it. Renovate bumps it on its own (renovate.json).
-golangci_lint_version: "2.15.0"
+golangci_lint_version: "2.16.0"
 
 # The crossplane/build commit new providers pin their build submodule at; init checks
 # it out and commits the gitlink, and update only reports a provider that sits elsewhere.
 # Renovate bumps it as a digest of build's main branch (renovate.json).
-build_ref: "6a16dad359dfc2a2509e61d1c2a604b837363f33"
+build_ref: "748c24dd200a199c5fd382239f24efbc566a614b"
 
 # A dependency's optional `package` is what `update` hands to `go get` in place of
 # the module, for a module with no package at its root: `go get <module>` would
@@ -42,26 +42,26 @@ dependencies:
   - module: github.com/alecthomas/kingpin/v2
     version: v2.4.0
   - module: github.com/crossplane/crossplane-runtime/v2
-    version: v2.4.3
+    version: v2.5.1
   - module: github.com/crossplane/crossplane/apis/v2
-    version: v2.4.3
+    version: v2.5.0
   # No upstream tags, so Renovate can't track this pseudo-version: bump it by
   # hand (renovate.json's crossplane-tools rule says how, and the floor).
   - module: github.com/crossplane/crossplane-tools
-    version: v0.0.0-20260715161912-60e57f817ad1
+    version: v0.0.0-20260719180100-659f1dc036c5
   - module: github.com/google/go-cmp
     version: v0.7.0
   - module: google.golang.org/grpc
-    version: v1.83.2
+    version: v1.85.0
   - module: k8s.io/apiextensions-apiserver
-    version: v0.36.6
+    version: v0.37.2
     package: k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1
   - module: k8s.io/apimachinery
-    version: v0.36.6
+    version: v0.37.2
   - module: k8s.io/client-go
-    version: v0.36.6
+    version: v0.37.2
   - module: sigs.k8s.io/controller-runtime
-    version: v0.24.1
+    version: v0.25.3
 
 # Additional direct dependencies for upjet-flavored providers. Rendered on top
 # of the shared set above when `init --upjet` scaffolds a project.
@@ -73,6 +73,6 @@ upjet_dependencies:
   - module: dario.cat/mergo
     version: v1.0.2
   - module: k8s.io/api
-    version: v0.36.6
+    version: v0.37.2
   - module: sigs.k8s.io/controller-tools
-    version: v0.20.1
+    version: v0.23.0
