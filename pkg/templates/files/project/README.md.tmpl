@@ -6,7 +6,9 @@ A Crossplane provider for managing cloud resources.
 
 ### Install Provider
 
-Apply a `Provider` package pointing at your built (and pushed) image:
+On your `main` branch, run `make build.all` and then `make publish`. The package goes to
+`ghcr.io/<owner>`, where the owner comes from `PROJECT_REPO` in the `Makefile`. To use another
+registry, set `XPKG_REG_ORGS` there, above the `include`. Then apply:
 
 ```yaml
 apiVersion: pkg.crossplane.io/v1
@@ -14,7 +16,7 @@ kind: Provider
 metadata:
   name: {{ .ProviderName }}
 spec:
-  package: {{ .Repo }}:latest
+  package: ghcr.io/<owner>/{{ .ProviderName }}:<version>
 ```
 
 For local development without building or pushing an image, use `make dev`

@@ -83,7 +83,7 @@ func Render(dst machinery.Filesystem, cfg config.Config, flavor core.Flavor, upj
 func newScaffold(dst machinery.Filesystem, cfg config.Config, extra ...machinery.ScaffoldOption) *machinery.Scaffold {
 	opts := append([]machinery.ScaffoldOption{
 		machinery.WithConfig(cfg),
-		machinery.WithBoilerplate(DefaultBoilerplate()),
+		machinery.WithBoilerplate(Boilerplate(cfg.GetRepository())),
 	}, extra...)
 	return machinery.NewScaffold(dst, opts...)
 }

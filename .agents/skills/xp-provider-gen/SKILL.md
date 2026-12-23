@@ -108,6 +108,7 @@ together.
 | `make run` | Runs the provider against the current `kubectl` context | Both |
 | `make e2e` | Deploys to the kind cluster `<provider>-e2e`, then runs uptest and chainsaw | Both |
 | `make e2e-clean` | Deletes that cluster | Both |
+| `make build.all`, then `make publish` | On `main`, pushes the package to `ghcr.io/<owner>`, with the owner from `PROJECT_REPO`. `XPKG_REG_ORGS` overrides it | Both |
 | `make test-behavior` | Runs the chainsaw tests on the current cluster | Both |
 | `make dev`, `make dev-clean` | Runs the controller from source on `<provider>-dev`, and deletes it | Native |
 | `make test-integration` | Runs the controller from source on a cluster that it then deletes | Native |

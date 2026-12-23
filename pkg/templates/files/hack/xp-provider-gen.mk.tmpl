@@ -33,16 +33,22 @@ export GOTOOLCHAIN ?= go{{ .GoVersion }}+auto
 # ====================================================================================
 # Setup Images
 
+# Empty: the image ships inside the package, see Setup XPKG.
+REGISTRY_ORGS ?=
 IMAGES = {{ .ProviderName }}
 -include build/makelib/imagelight.mk
+# imagelight.mk defines this only for a registry in REGISTRY_ORGS, and clean needs it.
+img.release.clean: ; @:
+.PHONY: img.release.clean
 
 # ====================================================================================
 # Setup XPKG
 
-XPKG_REG_ORGS ?= xpkg.upbound.io/crossplane
-# NOTE(hasheddan): skip promoting on xpkg.upbound.io as channel tags are
-# inferred.
-XPKG_REG_ORGS_NO_PROMOTE ?= xpkg.upbound.io/crossplane
+# A provider publishes one artifact, the package, which contains the controller
+# image. It goes to the GitHub account that owns PROJECT_REPO. To publish
+# elsewhere, set XPKG_REG_ORGS in the Makefile, above the include.
+XPKG_REG_ORGS ?= ghcr.io/$(shell echo '$(word 2,$(subst /, ,$(PROJECT_REPO)))' | tr '[:upper:]' '[:lower:]')
+XPKG_REG_ORGS_NO_PROMOTE ?=
 XPKGS = {{ .ProviderName }}
 -include build/makelib/xpkg.mk
 

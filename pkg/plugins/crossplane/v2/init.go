@@ -64,9 +64,6 @@ This command scaffolds a complete Crossplane provider project with:
   # Initialize with custom organization
   %[1]s init --domain=acme.com --repo=github.com/acme/provider-acme
 
-  # Initialize in current directory (auto-detects name)
-  %[1]s init --domain=example.com
-
   # Commit the scaffold as a specific author
   %[1]s init --domain=example.com --repo=github.com/example/provider-aws \
     --git-name="Jane Doe" --git-email="jane@example.com"`, version.CommandName),
@@ -77,7 +74,8 @@ This command scaffolds a complete Crossplane provider project with:
 	}
 	fs := cmd.Flags()
 	fs.StringVar(&o.domain, "domain", "", "domain for API groups (required)")
-	fs.StringVar(&o.repo, "repo", "", "name to use for go module (e.g., github.com/user/repo)")
+	fs.StringVar(&o.repo, "repo", "",
+		"go module name, e.g. github.com/user/provider-name; its owner is also the publish account (required)")
 	fs.StringVar(&o.gitName, "git-name", "", "user.name for init's commit (defaults to git's, then xp-provider-gen)")
 	fs.StringVar(&o.gitEmail, "git-email", "",
 		"user.email for init's commit (defaults to git's, then xp-provider-gen@example.com)")
@@ -188,11 +186,6 @@ func writeInit(dst afero.Fs, cfg config.Config, o initOptions) (*core.PluginConf
 	}
 
 	repo := o.repo
-	if repo == "" {
-		repo = pluginConfig.GenerateDefaultRepo()
-		fmt.Printf("No --repo flag provided, using default: %s\n", repo)
-	}
-
 	if err := validator.ValidateRepository(repo); err != nil {
 		return nil, validation.InitError("repository validation", err)
 	}

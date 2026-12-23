@@ -87,6 +87,7 @@ func (f *Flavor) Stages() []Stage {
 		{Name: "orphan-removal", Run: stageOrphanRemoval},
 		{Name: "create-api-refresh", Run: stageCreateAPIRefresh},
 		{Name: cmdCreateTest, Run: stageCreateTest},
+		{Name: "publish-plan", Run: stagePublishPlan},
 	}
 	stages = append(stages, f.Extra...)
 	return append(stages,

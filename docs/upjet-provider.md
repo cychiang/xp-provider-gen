@@ -203,6 +203,7 @@ versions have the BSL license.
 `docs/ownership.md` in your provider has the full list. Replace the placeholder maintainer in
 `package/crossplane.yaml` before you publish.
 
+[Publishing](provider-guide.md#6-publishing) works as on native.
 [Upgrading](provider-guide.md#5-upgrading) works as on native, with one difference. When a file of
 yours is missing, `update` reports it and does not create it again. The
 [Go toolchain](provider-guide.md#the-go-toolchain) and

@@ -114,7 +114,7 @@ func TestWithForce_KeepsUserOwnedFiles(t *testing.T) {
 	}
 	scaffold := machinery.NewScaffold(machinery.Filesystem{FS: mem},
 		machinery.WithConfig(cfg),
-		machinery.WithBoilerplate(DefaultBoilerplate()),
+		machinery.WithBoilerplate(Boilerplate(cfg.GetRepository())),
 		machinery.WithResource(&res),
 	)
 	if err := scaffold.Execute(AsBuilders(products)...); err != nil {

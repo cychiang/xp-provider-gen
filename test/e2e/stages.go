@@ -35,6 +35,7 @@ const (
 	externalNS       = "default"
 	lifecycleTest    = "lifecycle"
 	targetGenerate   = "generate"
+	targetPublish    = "publish"
 	killGrace        = 5 * time.Second
 	pollArg          = "--poll=10s"
 	providerLabel    = "pkg.crossplane.io/provider"
@@ -1107,4 +1108,36 @@ func stageCreateTest(e *Env) error {
 	}
 	out, err := e.head(create...)
 	return refused(out, err, "already exist", "create-test over an existing test")
+}
+
+// stagePublishPlan asks make what publish, promote and clean would do, and runs
+// none of them: a publish pushes the package once and nothing else, to the
+// GitHub account in PROJECT_REPO, and follows that when it changes.
+func stagePublishPlan(e *Env) error {
+	const newOwner = "PROJECT_REPO=github.com/New-Owner/" + provider
+	for _, tc := range []struct{ target, repo, want string }{
+		{targetPublish, "", "xpkg push"},
+		{targetPublish, newOwner, "xpkg push"},
+		{"promote", newOwner, "imagetools create -t"},
+	} {
+		args, from := []string{"-n", tc.target, "BRANCH_NAME=main", "CHANNEL=stable"}, repo
+		if tc.repo != "" {
+			args, from = append(args, tc.repo), tc.repo
+		}
+		out, err := e.makeIn(e.Dir, args...)
+		if err != nil {
+			return err
+		}
+		owner := strings.ToLower(strings.Split(from, "/")[1])
+		if err := contains(out, "ghcr.io/"+owner+"/"+provider+":", tc.target); err != nil {
+			return err
+		}
+		if err := contains(out, tc.want, tc.target); err != nil {
+			return err
+		}
+		if tc.target == targetPublish && (strings.Count(out, tc.want) != 1 || strings.Contains(out, "img.publish")) {
+			return fmt.Errorf("make publish pushes more than the package:\n%s", out)
+		}
+	}
+	return e.make("-n", "clean")
 }
