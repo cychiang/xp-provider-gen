@@ -505,6 +505,53 @@ func stageGenerate(e *Env) error {
 	return nil
 }
 
+// stageRepeatScaffold runs the stages before it again in a second directory and
+// requires the same committed tree: paths, modes and bytes, generated code
+// included. The same commands must always give the same provider.
+func stageRepeatScaffold(e *Env) error {
+	again := *e
+	again.Dir = filepath.Join(e.Work, "again", provider)
+	if err := os.MkdirAll(again.Dir, 0o750); err != nil {
+		return err
+	}
+	defer func() { _ = os.RemoveAll(filepath.Dir(again.Dir)) }()
+	for _, run := range []func(*Env) error{e.F.Scaffold, e.F.CreateAPIStage, e.F.Generate} {
+		if err := run(&again); err != nil {
+			return err
+		}
+	}
+	return sameTree(e, &again)
+}
+
+// sameTree compares the trees two scaffolds committed.
+func sameTree(e, again *Env) error {
+	const listTree = "ls-tree"
+	first, err := e.git(listTree, "-r", "HEAD")
+	if err != nil {
+		return err
+	}
+	second, err := again.git(listTree, "-r", "HEAD")
+	if err != nil {
+		return err
+	}
+	if first == second {
+		return nil
+	}
+	return fmt.Errorf("the same commands gave a different provider:\n%s",
+		strings.Join(differences(treeEntries(first), treeEntries(second), "a second scaffold"), "\n"))
+}
+
+// treeEntries maps each path git ls-tree lists to its mode, type and hash.
+func treeEntries(listed string) map[string][]byte {
+	entries := map[string][]byte{}
+	for _, line := range strings.Split(listed, "\n") {
+		if entry, rel, ok := strings.Cut(line, "\t"); ok {
+			entries[rel] = []byte(entry)
+		}
+	}
+	return entries
+}
+
 // stageUserLogic lints the overlay for head only; on a release, update's own
 // make reviewable lints the same overlay.
 func stageUserLogic(e *Env) error {

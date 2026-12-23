@@ -23,7 +23,9 @@ package v2
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"io/fs"
 	"os"
 	"strings"
 
@@ -144,6 +146,9 @@ func runUpdate(ctx context.Context, dst afero.Fs, o updateOptions) error {
 		return err
 	}
 
+	if err := dropMissingTests(mem, dst); err != nil {
+		return fmt.Errorf("checking for existing tests: %w\n  "+noChangesToRevert, err)
+	}
 	applied, err := core.Apply(mem, dst, meta.Flavor != core.FlavorUpjet)
 	result := updateResult{ApplyResult: applied}
 	if err != nil {
@@ -186,6 +191,27 @@ func runUpdate(ctx context.Context, dst afero.Fs, o updateOptions) error {
 		fmt.Println(drift)
 	}
 	return nil
+}
+
+// dropMissingTests removes from the render every Go test the project does not
+// have. create api seeds a test that matches the stub it seeds beside it; next to
+// an author's own logic the same test would fail, and update with it.
+func dropMissingTests(mem, dst afero.Fs) error {
+	var missing []string
+	err := afero.Walk(mem, ".", func(path string, info fs.FileInfo, err error) error {
+		if err != nil || info.IsDir() || !strings.HasSuffix(path, "_test.go") {
+			return err
+		}
+		exists, err := afero.Exists(dst, path)
+		if err == nil && !exists {
+			missing = append(missing, path)
+		}
+		return err
+	})
+	for _, path := range missing {
+		err = errors.Join(err, mem.Remove(path))
+	}
+	return err
 }
 
 // revertAdvice tells the user exactly how to undo a failed update. 'git reset

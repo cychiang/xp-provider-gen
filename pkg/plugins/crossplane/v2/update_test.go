@@ -506,3 +506,28 @@ func TestRunCreateTest_ScaffoldsOnceThenRefuses(t *testing.T) {
 		t.Errorf("%s changed by the refused rerun", testPath)
 	}
 }
+
+// A test create api seeds matches the stub beside it. An author who has replaced
+// the stub, and never had the test, must not get one that fails.
+func TestRunUpdateDoesNotAddATestTheProjectLacks(t *testing.T) {
+	const (
+		testFile = "internal/controller/widget/external_test.go"
+		seam     = "internal/provider/options.go"
+	)
+	fx := newUpdateFixture(t)
+	for _, rel := range []string{testFile, seam} {
+		if err := fx.fs.Remove(rel); err != nil {
+			t.Fatalf("removing %s: %v", rel, err)
+		}
+	}
+	fx.commit(t)
+
+	if err := runUpdate(t.Context(), fx.fs, updateOptions{}); err != nil {
+		t.Fatalf("runUpdate: %v", err)
+	}
+	for rel, want := range map[string]bool{testFile: false, seam: true} {
+		if got, err := afero.Exists(fx.fs, rel); err != nil || got != want {
+			t.Errorf("%s exists after update = %t (err %v), want %t", rel, got, err, want)
+		}
+	}
+}

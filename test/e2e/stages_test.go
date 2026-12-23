@@ -329,3 +329,50 @@ func TestStockCloneChecksOutTheNamedCommitAndFailsWhenThereIsNone(t *testing.T) 
 		t.Errorf("the stock clone is at %q, %v, want %q", got, err, want)
 	}
 }
+
+func TestSameTreeComparesPathsModesAndBytes(t *testing.T) {
+	const script = "run.sh"
+	cases := []struct {
+		name   string
+		change func(dir string) error
+		want   string
+	}{
+		{"identical", func(string) error { return nil }, ""},
+		{"other bytes", func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, script), []byte("b"), 0o600)
+		}, "changed by a second scaffold: " + script},
+		{"other mode", func(dir string) error {
+			return os.Chmod(filepath.Join(dir, script), 0o700) // #nosec G302 -- the executable bit is what this case changes
+		}, "changed by a second scaffold: " + script},
+		{"extra file", func(dir string) error {
+			return os.WriteFile(filepath.Join(dir, "new"), nil, 0o600)
+		}, "added by a second scaffold: new"},
+	}
+	for _, c := range cases {
+		t.Run(c.name, func(t *testing.T) {
+			scaffold := func(change func(string) error) *Env {
+				e := &Env{Ctx: t.Context(), Dir: t.TempDir(), log: io.Discard}
+				if err := os.WriteFile(filepath.Join(e.Dir, script), []byte("a"), 0o600); err != nil {
+					t.Fatal(err)
+				}
+				if err := change(e.Dir); err != nil {
+					t.Fatal(err)
+				}
+				if _, err := e.git("init", "-q"); err != nil {
+					t.Fatal(err)
+				}
+				if err := e.commit("scaffold"); err != nil {
+					t.Fatal(err)
+				}
+				return e
+			}
+			err := sameTree(scaffold(func(string) error { return nil }), scaffold(c.change))
+			switch {
+			case c.want == "" && err != nil:
+				t.Fatalf("sameTree = %v, want nil", err)
+			case c.want != "" && (err == nil || !strings.Contains(err.Error(), c.want)):
+				t.Fatalf("sameTree = %v, want %q", err, c.want)
+			}
+		})
+	}
+}

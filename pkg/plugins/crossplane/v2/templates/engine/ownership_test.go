@@ -52,6 +52,7 @@ var wantOwnership = map[string]bool{
 	"hack/xp-provider-gen.mk":                     true,
 	"internal/controller/config/config.go":        true,
 	"internal/controller/KIND/external.go":        false,
+	"internal/controller/KIND/external_test.go":   false,
 	"internal/controller/KIND/wiring.go":          true,
 	"internal/provider/connector.go":              true,
 	"internal/provider/client.go":                 false,
