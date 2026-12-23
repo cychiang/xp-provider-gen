@@ -3,6 +3,7 @@
 This page explains how `xp-provider-gen` works and the rules that a change must keep. To learn
 what a function does, read its package.
 
+<<<<<<< HEAD
 ```mermaid
 flowchart TD
     C["Command<br/>init, create api, update"] --> P["PROJECT<br/>flavor and kinds"]
@@ -14,6 +15,10 @@ flowchart TD
 ```
 
 A render never writes to the provider's directory. If it fails, the directory is unchanged.
+=======
+This page holds the contracts and invariants that stay true when a function is renamed. To
+learn what a function does, read its package.
+>>>>>>> feat/crossplane-2.5-runtime
 
 ## 1. Layers
 
@@ -140,6 +145,7 @@ flowchart TD
 - **`update` does not commit**, so the author reviews one diff.
 
 ## 8. Seams (the modular layout)
+<<<<<<< HEAD
 
 A seam is a place where generated code calls the author's code by a fixed name.
 
@@ -148,6 +154,8 @@ A seam is a place where generated code calls the author's code by a fixed name.
 | `<kind>/wiring.go` | `<kind>/external.go` | `NewExternal`, `ReconcilerOptions` |
 | `internal/provider/connector.go` | `internal/provider/client.go` | `Client`, `NewClient` |
 | `cmd/provider/main.go` | `internal/provider/options.go` | `Flags`, `Configure` |
+=======
+>>>>>>> feat/crossplane-2.5-runtime
 
 Only these six names are fixed. A release can change anything else in generated code.
 
