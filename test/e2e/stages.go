@@ -1110,9 +1110,10 @@ func stageCreateTest(e *Env) error {
 	return refused(out, err, "already exist", "create-test over an existing test")
 }
 
-// stagePublishPlan asks make what publish, promote and clean would do, and runs
-// none of them: a publish pushes the package once and nothing else, to the
-// GitHub account in PROJECT_REPO, and follows that when it changes.
+// stagePublishPlan asks make what publish, promote and clean would do, without
+// running them: a publish pushes the package once and nothing else, to the
+// GitHub account in PROJECT_REPO, and follows that when it changes. It then
+// builds the Go code for the changed owner.
 func stagePublishPlan(e *Env) error {
 	const newOwner = "PROJECT_REPO=github.com/New-Owner/" + provider
 	for _, tc := range []struct{ target, repo, want string }{
@@ -1139,5 +1140,9 @@ func stagePublishPlan(e *Env) error {
 			return fmt.Errorf("make publish pushes more than the package:\n%s", out)
 		}
 	}
-	return e.make("-n", "clean")
+	if err := e.make("-n", "clean"); err != nil {
+		return err
+	}
+	// Built for real: a dry run does not notice a package path that is not there.
+	return e.make("go.build", newOwner)
 }
