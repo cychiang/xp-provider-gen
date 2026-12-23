@@ -27,7 +27,7 @@ const (
 	clientsGo         = "internal/clients/clients.go"
 	configLine        = "ps.Configuration = creds"
 	startupWatchdog   = 15 * time.Second
-	prechecked        = "SafeStart precheck failed"
+	unreachableAPI    = "Cannot create controller manager"
 	startedMark       = "Starting Controller"
 	fakeKubeconfig    = `apiVersion: v1
 kind: Config
@@ -359,8 +359,8 @@ func (e *Env) assertRefreshedNotReseeded(mark, out string) error {
 
 // stageProviderStarts proves the generated provider runs, not only builds: it
 // builds through the scaffold's own make and prints its flags, then registers
-// its scheme against an API server that is not there and must reach its
-// startup precheck without a panic. The stages that deploy it show the
+// its scheme and must fail to reach an API server that is not there, without a
+// panic. The stages that deploy it show the
 // controllers start against a real API server.
 func stageProviderStarts(e *Env) error {
 	if err := e.make("go.build"); err != nil {
@@ -395,7 +395,7 @@ func stageProviderStarts(e *Env) error {
 	if strings.Contains(out, "panic:") || strings.Contains(out, "runtime error") {
 		return fmt.Errorf("the provider panicked registering its scheme:\n%s", out)
 	}
-	return contains(out, prechecked, "the provider's startup against an unreachable API server")
+	return contains(out, unreachableAPI, "the provider's startup against an unreachable API server")
 }
 
 // assertControllersStarted waits for the deployed provider to log that it
