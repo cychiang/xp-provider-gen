@@ -461,7 +461,11 @@ func stageCreateAPI(e *Env) error {
 		if _, err := e.gen(e.F.CreateAPI(kind)...); err != nil {
 			return err
 		}
-		if err := e.assertLayout(nativeKindLayout(kind)); err != nil {
+		want := nativeKindLayout(kind)
+		if e.Case.Head() {
+			want = append(want, nativeKindTest(kind))
+		}
+		if err := e.assertLayout(want); err != nil {
 			return err
 		}
 	}

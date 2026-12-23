@@ -28,7 +28,7 @@ import (
 )
 
 // TestApplyDecisionTable pins Apply's write decision for every on-disk x
-// rendered combination, with seedUserOwned both ways, and the mode of whatever
+// rendered combination, with leaveMissing both ways, and the mode of whatever
 // lands on disk. The path is a script so a seeded file proves the executable
 // bit comes from the write layer; an overwritten file keeps the mode it had.
 func TestApplyDecisionTable(t *testing.T) {
@@ -73,7 +73,7 @@ func TestApplyDecisionTable(t *testing.T) {
 			}
 			dst := &writeCountingFs{Fs: mem}
 
-			result, err := Apply(src, dst, tt.seedUser)
+			result, err := Apply(src, dst, leaveAll(!tt.seedUser))
 			if err != nil {
 				t.Fatalf("Apply: %v", err)
 			}
@@ -145,7 +145,7 @@ func TestApply_UpjetDoesNotSeedUserOwned(t *testing.T) {
 			_ = afero.WriteFile(src, headeredPath, []byte(GeneratedHeader+"\npackage config\n"), 0o644)
 			_ = afero.WriteFile(src, headerlessPath, []byte("kind: ProviderConfig\n"), 0o644)
 
-			result, err := Apply(src, dst, tt.seed)
+			result, err := Apply(src, dst, leaveAll(!tt.seed))
 			if err != nil {
 				t.Fatalf("Apply: %v", err)
 			}
@@ -183,7 +183,7 @@ func TestApply(t *testing.T) {
 	// New tool-owned file absent on disk -> seeded.
 	_ = afero.WriteFile(src, apisRegisterPath, []byte(headered), 0o644)
 
-	result, err := Apply(src, dst, true)
+	result, err := Apply(src, dst, nil)
 	if err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
@@ -214,7 +214,7 @@ func TestApply_NestedSeed(t *testing.T) {
 	content := GeneratedHeader + "\npackage v1\n"
 	_ = afero.WriteFile(src, "apis/newgroup/v1/groupversion_info.go", []byte(content), 0o644)
 
-	if _, err := Apply(src, dst, true); err != nil {
+	if _, err := Apply(src, dst, nil); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	got, err := afero.ReadFile(dst, "apis/newgroup/v1/groupversion_info.go")
@@ -251,7 +251,7 @@ func TestApplyFileRefusesEscapes(t *testing.T) {
 				t.Fatalf("seeding src: %v", err)
 			}
 
-			decision, err := applyFile(src, dst, "rendered", rel, true)
+			decision, err := applyFile(src, dst, "rendered", rel, nil)
 			if err == nil {
 				t.Fatalf("applyFile(%q) was allowed; want refusal", rel)
 			}
@@ -280,7 +280,7 @@ func TestApplyFileAllowsProjectPaths(t *testing.T) {
 		t.Fatalf("seeding src: %v", err)
 	}
 	for _, rel := range []string{"go.mod", apisRegisterPath, "internal/controller/thing/wiring.go"} {
-		if _, err := applyFile(src, dst, "rendered", rel, true); err != nil {
+		if _, err := applyFile(src, dst, "rendered", rel, nil); err != nil {
 			t.Fatalf("applyFile(%q) refused a legitimate path: %v", rel, err)
 		}
 		if exists, _ := afero.Exists(dst, rel); !exists {
@@ -329,4 +329,8 @@ func assertOutcome(t *testing.T, result ApplyResult, rel string, want outcome) {
 			t.Errorf("%s list = %v, want %d entry for %s", outcomeNames[o], list, wantLen, rel)
 		}
 	}
+}
+
+func leaveAll(leave bool) func(string) bool {
+	return func(string) bool { return leave }
 }

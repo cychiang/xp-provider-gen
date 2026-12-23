@@ -290,7 +290,7 @@ func newUpdateFixture(t *testing.T) *updateFixture {
 	if err := renderToMemFS(st.Config(), meta, machinery.Filesystem{FS: mem}); err != nil {
 		t.Fatalf("renderToMemFS: %v", err)
 	}
-	if _, err := core.Apply(mem, fx.fs, true); err != nil {
+	if _, err := core.Apply(mem, fx.fs, nil); err != nil {
 		t.Fatalf("seeding project: %v", err)
 	}
 	fx.write(t, "go.mod", "module github.com/example/provider-test\n\ngo "+staleGoDirective+"\n")

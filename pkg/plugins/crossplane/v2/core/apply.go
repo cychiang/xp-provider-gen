@@ -34,25 +34,25 @@ type ApplyResult struct {
 	// Unchanged are tool-owned files whose rendered bytes already match the
 	// disk: not rewritten.
 	Unchanged []string
-	// Unseeded are user-owned files missing on disk that were deliberately not
-	// seeded (upjet: some need init-time Terraform settings PROJECT lacks, so
-	// none are recreated).
+	// Unseeded are user-owned files missing on disk that the caller's
+	// leaveMissing rule kept from being seeded.
 	Unseeded []string
 }
 
 // Apply copies every rendered file from src onto dst through the ownership
 // gate: tool-owned (headered) files are overwritten, new files seeded, and
 // user-owned (headerless) files left untouched. A tool-owned file whose bytes
-// already match is not rewritten and is recorded as Unchanged. seedUserOwned says whether a
-// user-owned file missing on disk is seeded or only recorded as unseeded.
-func Apply(src, dst afero.Fs, seedUserOwned bool) (ApplyResult, error) {
+// already match is not rewritten and is recorded as Unchanged. leaveMissing picks the
+// user-owned files that, when missing on disk, are only recorded as unseeded; nil
+// seeds them all.
+func Apply(src, dst afero.Fs, leaveMissing func(rel string) bool) (ApplyResult, error) {
 	var result ApplyResult
 	err := afero.Walk(src, ".", func(path string, info fs.FileInfo, walkErr error) error {
 		if walkErr != nil || info.IsDir() {
 			return walkErr
 		}
 		rel := strings.TrimPrefix(filepath.ToSlash(path), "/")
-		decision, err := applyFile(src, dst, path, rel, seedUserOwned)
+		decision, err := applyFile(src, dst, path, rel, leaveMissing)
 		if err != nil {
 			return err
 		}
@@ -95,8 +95,8 @@ func CheckContained(rel string) error {
 
 // applyFile reconciles one rendered file onto dst per the ownership gate. It
 // returns Unseeded when the file is missing on disk, user-owned, and
-// seedUserOwned is false: nothing is written.
-func applyFile(src, dst afero.Fs, srcPath, rel string, seedUserOwned bool) (WriteDecision, error) {
+// picked by leaveMissing: nothing is written.
+func applyFile(src, dst afero.Fs, srcPath, rel string, leaveMissing func(rel string) bool) (WriteDecision, error) {
 	if err := CheckContained(rel); err != nil {
 		return Skip, err
 	}
@@ -123,7 +123,7 @@ func applyFile(src, dst afero.Fs, srcPath, rel string, seedUserOwned bool) (Writ
 	if decision == Overwrite && bytes.Equal(existing, newContent) {
 		return Unchanged, nil
 	}
-	if !exists && !seedUserOwned && !IsToolOwned(newContent) {
+	if !exists && leaveMissing != nil && !IsToolOwned(newContent) && leaveMissing(rel) {
 		return Unseeded, nil
 	}
 	if err := dst.MkdirAll(filepath.Dir(rel), 0o755); err != nil {
