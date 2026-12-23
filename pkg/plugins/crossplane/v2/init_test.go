@@ -67,7 +67,8 @@ func newInitConfig(t *testing.T) config.Config {
 }
 
 // TestWriteInit_RequiresDomainAndRepo pins that init rejects an
-// empty --domain: it would produce a provider whose ProviderConfig group is
+// empty --repo, which would leave the publish account to a guess, and an
+// empty --domain: that would produce a provider whose ProviderConfig group is
 // "" and whose CRDs get deleted by apis/generate.go's "no empty group" step.
 func TestWriteInit_RequiresDomainAndRepo(t *testing.T) {
 	tests := []struct {

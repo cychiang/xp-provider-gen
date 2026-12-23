@@ -24,7 +24,7 @@ xp-provider-gen init --domain=example.com --repo=github.com/you/provider-acme
 xp-provider-gen create api --group=compute --version=v1alpha1 --kind=Instance
 ```
 
-`init` creates the project, adds the `crossplane/build` submodule, generates code, runs
+`--domain` and `--repo` are required. `init` creates the project, adds the `crossplane/build` submodule, generates code, runs
 `make reviewable`, and commits. `create api` adds a kind. Both leave a clean working tree.
 
 ### Commits while you scaffold
@@ -280,6 +280,7 @@ repository moves to another account, change `PROJECT_REPO`, and the registry fol
 
 - Log in first, with a token that can write packages: `docker login ghcr.io`.
 - If the repository is not on GitHub, or to use another registry, set `XPKG_REG_ORGS` in your `Makefile`, above the `include`.
+- To tag a published version with a channel, run `make promote CHANNEL=stable VERSION=<version>`.
 - `make publish` pushes nothing from a branch other than `main`, `master`, or `release-*`. In a CI job
   without a branch checked out, set `BRANCH_NAME=main`.
 

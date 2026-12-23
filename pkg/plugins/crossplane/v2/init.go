@@ -64,9 +64,6 @@ This command scaffolds a complete Crossplane provider project with:
   # Initialize with custom organization
   %[1]s init --domain=acme.com --repo=github.com/acme/provider-acme
 
-  # Initialize in current directory (auto-detects name)
-  %[1]s init --domain=example.com
-
   # Commit the scaffold as a specific author
   %[1]s init --domain=example.com --repo=github.com/example/provider-aws \
     --git-name="Jane Doe" --git-email="jane@example.com"`, version.CommandName),

@@ -38,7 +38,7 @@ flowchart TD
     A["init, create-api,<br/>generate"] --> B["repeat-scaffold<br/>same commands,<br/>same files"]
     B --> C["user-logic<br/>add a working API"]
     C --> K["stock-e2e<br/>the untouched scaffold's<br/>own make e2e"]
-    K --> D["update, orphan,<br/>and create-test stages"]
+    K --> D["update, orphan, create-test,<br/>and publish-plan stages"]
     D --> E["Build, then install<br/>on kind"]
     E --> F["Create, change,<br/>and delete a resource"]
 ```

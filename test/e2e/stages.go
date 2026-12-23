@@ -1116,15 +1116,19 @@ func stageCreateTest(e *Env) error {
 func stagePublishPlan(e *Env) error {
 	const newOwner = "PROJECT_REPO=github.com/New-Owner/" + provider
 	for _, tc := range []struct{ target, repo, want string }{
-		{targetPublish, "PROJECT_REPO=" + repo, "xpkg push"},
+		{targetPublish, "", "xpkg push"},
 		{targetPublish, newOwner, "xpkg push"},
 		{"promote", newOwner, "imagetools create -t"},
 	} {
-		out, err := e.makeIn(e.Dir, "-n", tc.target, "BRANCH_NAME=main", "CHANNEL=stable", tc.repo)
+		args, from := []string{"-n", tc.target, "BRANCH_NAME=main", "CHANNEL=stable"}, repo
+		if tc.repo != "" {
+			args, from = append(args, tc.repo), tc.repo
+		}
+		out, err := e.makeIn(e.Dir, args...)
 		if err != nil {
 			return err
 		}
-		owner := strings.ToLower(strings.Split(tc.repo, "/")[1])
+		owner := strings.ToLower(strings.Split(from, "/")[1])
 		if err := contains(out, "ghcr.io/"+owner+"/"+provider+":", tc.target); err != nil {
 			return err
 		}
