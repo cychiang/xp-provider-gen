@@ -19,7 +19,7 @@ flowchart TD
 | `pr-title.yml` | Pull request | The title is a conventional commit. A single commit must have the same subject |
 | `e2e-native-full.yml` | Pull request unless only docs changed, weekly, by hand | The full native e2e. Weekly and by hand, also the upgrade run |
 | `e2e-upjet.yml` | The same as `e2e-native-full.yml` | The full upjet e2e. Weekly and by hand, also the upgrade run |
-| `init-stable-go.yml` | Pull requests that touch templates or versions, weekly, by hand | Scaffolds both flavors on the newest stable Go |
+| `init-stable-go.yml` | Pull requests that touch templates, plugin code, versions, or the `Makefile`, weekly, by hand | Scaffolds both flavors on the newest stable Go |
 | `release.yml` | By hand | Tests, tags, and publishes a release |
 
 "Push" means a push to `main` or `develop`. Each workflow file has its exact paths. The e2e jobs

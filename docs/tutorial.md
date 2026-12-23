@@ -429,7 +429,15 @@ what to expect.
 
 ## Where to go next
 
-- Run `make e2e` to test the packaged provider. Then add tests with `create-test`, as
+- Run `make e2e` to test the packaged provider. First edit
+  `test/behavior/bucket-pause/chainsaw-test.yaml`, which still uses the example fields:
+
+  | Replace | In `spec.forProvider` | In `status.atProvider` |
+  |---|---|---|
+  | `configurableField: before-pause` | `data: {a: "1"}` | `keys: 1` |
+  | `configurableField: changed-while-paused` | `data: {a: "1", b: "2"}` | `keys: 2` |
+
+- Add tests with `create-test`, as
   [Testing your provider](provider-guide.md#4-testing-your-provider) describes.
 - Add a [command-line flag](provider-guide.md#cli-flags).
 - Read `docs/ownership.md` in your provider to see which files are yours.

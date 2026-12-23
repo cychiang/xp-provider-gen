@@ -37,7 +37,8 @@ make e2e-native E2E_ARGS=--report=report.json    # also write the result as JSON
 flowchart TD
     A["init, create-api,<br/>generate"] --> B["repeat-scaffold<br/>same commands,<br/>same files"]
     B --> C["user-logic<br/>add a working API"]
-    C --> D["update, orphan,<br/>and create-test stages"]
+    C --> K["stock-e2e<br/>the untouched scaffold's<br/>own make e2e"]
+    K --> D["update, orphan,<br/>and create-test stages"]
     D --> E["Build, then install<br/>on kind"]
     E --> F["Create, change,<br/>and delete a resource"]
 ```

@@ -20,6 +20,9 @@ You write the green files.
 
 ## 1. Scaffold
 
+[Install the generator](../README.md#install). You also need Docker and `kubectl`. Run `init` in a
+new, empty directory, because its commit includes every file that is already there:
+
 ```bash
 xp-provider-gen init --domain=example.com --repo=github.com/you/provider-k8s \
   --upjet \
@@ -72,8 +75,9 @@ both:
 | Cluster | `ProviderConfig` | `apis/cluster/v1beta1` |
 
 The API group of a namespaced resource has an extra `m`. For the domain `example.com`, it is
-`core.example.m.com`. Credentials can come from a Secret in any namespace, from a file, or from an
-environment variable. `examples/providerconfig/providerconfig.yaml` has an example of each kind.
+`core.example.m.com`. Credentials come from a Secret, a file, or an environment
+variable. A namespaced `ProviderConfig` reads only a Secret in the resource's own namespace. The
+two cluster-scoped kinds can name a Secret in any namespace. `examples/providerconfig/providerconfig.yaml` has an example of each.
 
 ## 5. Build and deploy
 
@@ -90,7 +94,7 @@ Every upjet `make` prints two warnings about overriding `go.generate`. They are 
 
 | Command | What it does |
 |---|---|
-| `make e2e` | Deploys, then runs uptest on each `examples/*/*.yaml` and the chainsaw tests |
+| `make e2e` | Deploys, then runs uptest on each `examples/<group>/<kind>.yaml` and the chainsaw tests |
 | `make test-behavior` | Runs the chainsaw tests on the current cluster |
 | `make e2e-clean` | Deletes the kind cluster |
 
@@ -128,6 +132,7 @@ scaffold puts the last two in `crossplane-system`.
 
 ```bash
 kubectl apply -f examples/core/configmap.yaml
+kubectl wait configmap.core.example.m.com/example -n crossplane-system --for=condition=Ready --timeout=2m
 kubectl get configmap example -n default -o jsonpath='{.data}'
 ```
 
@@ -147,8 +152,13 @@ own ServiceAccount. A cloud API needs real credentials.
 xp-provider-gen create-test --name=configmap-basic --kind=ConfigMap
 ```
 
-For another kind, start from its file in `examples-generated/`. Replace each `${...}` value,
-because Terraform expressions are copied as plain text.
+For another kind:
+
+1. Copy `examples-generated/namespaced/<group>/<version>/<kind>.yaml` to
+   `examples/<group>/<kind>.yaml`.
+2. Replace each `${...}` value, because Terraform expressions are copied as plain text.
+3. Keep `namespace: crossplane-system` and the `providerConfigRef`.
+4. Add the two `uptest.upbound.io` annotations from the example above.
 
 ## 7. Bumping the Terraform provider
 
@@ -172,7 +182,7 @@ flowchart TD
     X --> R["Delete config/&lt;kind&gt;/ and its<br/>zz_resources.go entries"] --> G
 ```
 
-The flag refuses a version that is not semantic, and a native provider. It also refuses to run
+The flag needs a semantic version and an upjet provider. It refuses to run
 while `TERRAFORM_PROVIDER_VERSION` or `TERRAFORM_NATIVE_PROVIDER_BINARY` is set in your
 environment, because that value would win over the Makefile.
 
@@ -187,7 +197,7 @@ versions have the BSL license.
 | `internal/clients/clients.go` | `internal/clients/resolve.go` |
 | `apis/*/v1beta1/types.go` | ProviderConfig controllers, `cmd/provider/main.go` |
 | `Makefile`, with your Terraform provider version | `hack/xp-provider-gen.mk`, with the build steps |
-| `package/crossplane.yaml`, `test/`, `AGENTS.md` | Every `zz_*` file, from `make generate` |
+| `package/crossplane.yaml`, `test/`, `AGENTS.md` | Every other `zz_*` file, from `make generate` |
 
 `docs/ownership.md` in your provider has the full list. Replace the placeholder maintainer in
 `package/crossplane.yaml` before you publish.

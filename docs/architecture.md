@@ -123,13 +123,13 @@ flowchart TD
 ```
 
 - **PROJECT is refused, not guessed at.** Its layout must be exactly
-  `crossplane.go.kubebuilder.io/v2`. An unknown flavor, or `upjet` with no settings, is an error. An
-  empty flavor means native.
+  `crossplane.go.kubebuilder.io/v2`. A missing plugin block, an empty or unknown
+  flavor, or `upjet` with no settings is an error.
 - **An older generator is refused.** The check compares clean `vX.Y.Z` versions, so a development
-  build is never called older. `create api` also refuses a newer release
-  than the one that last updated the project, so that one generator wrote every file.
-- **Go tests are not added.** `update` drops a rendered `_test.go` file that the project lacks,
-  because a seeded test matches the seeded example and not the author's logic.
+  build is never called older. `create api` refuses any release other than
+  the one that last updated the project, so that one generator wrote every file.
+- **Go tests are not added.** When the project lacks a `_test.go` file, `update` reports it and does
+  not create it. A seeded test matches the seeded example and not the author's logic.
 - **Upjet creates no missing author file.** Some need Terraform settings that PROJECT does not
   hold. `update` lists them.
 - **An orphan** is tracked by git, has the header, and is no longer rendered.

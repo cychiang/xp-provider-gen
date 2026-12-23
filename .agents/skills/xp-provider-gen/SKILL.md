@@ -75,6 +75,9 @@ xp-provider-gen version
 | A PROJECT layout or flavor | This is not a provider that the tool scaffolded, or PROJECT was edited. Restore it |
 | No commit in the repository | `init` did not finish. Fix the cause and run `init` in an empty directory |
 
+If `create api` warns that it kept a register file, that file has lost its header. Register the new
+kind there by hand.
+
 `edit`, `alpha`, and `create webhook` do not exist.
 
 ### Which files to edit

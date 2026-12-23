@@ -32,7 +32,7 @@ The path without `.tmpl` is the path in the provider. `project/` maps to the pro
 | `KIND` | The kind in lower case, such as `bucket` | Once per kind |
 | `IMAGENAME` | The provider name, such as `provider-foo` | Once |
 
-A path without these words renders once, at `init`.
+A path without these words renders once, at `init` and at each `update`.
 
 ## 2. Choose the owner
 
