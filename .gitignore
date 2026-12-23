@@ -44,3 +44,7 @@ ehthumbs.db
 Thumbs.db
 # `go build ./scripts/...` drops this one at the repo root the same way.
 /check-go-version
+
+# Private design records and agent working files
+/.audit/
+/docs/superpowers/

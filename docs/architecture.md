@@ -7,8 +7,7 @@ generation), and later refreshes the tool-owned part of that provider with `upda
 the author's code alone.
 
 This page holds the contracts and invariants that stay true when a function is renamed. To
-learn what a function does, read its package. The design proposal behind them is in
-[section 8](#8-design-proposal).
+learn what a function does, read its package.
 
 ## 1. Layers
 
@@ -167,12 +166,7 @@ uncommitted for review.
    tidy cannot resolve the packages that generation produces. Then `update` stamps the
    generator version into PROJECT.
 
-## 8. Design proposal
-
-- [Render and apply](design/render-apply.md) is the proposal behind one render path and one
-  write rule. It is implemented.
-
-## 9. Seams (the modular layout)
+## 8. Seams (the modular layout)
 
 A seam is a tool-owned caller, a user-owned stub, and one documented name. Adding a seam later
 is mechanical, not a redesign.
