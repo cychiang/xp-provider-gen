@@ -248,7 +248,7 @@ func writeCreateAPI(
 		engine.ScopeKind, res); err != nil {
 		return validation.CreateAPIError("scaffolding", err)
 	}
-	result, err := core.Apply(mem, dst, true)
+	result, err := core.Apply(mem, dst, nil)
 	if err != nil {
 		return validation.CreateAPIError("writing scaffold", err)
 	}

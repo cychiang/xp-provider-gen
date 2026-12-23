@@ -28,7 +28,6 @@ import (
 	authv1 "k8s.io/api/authorization/v1"
 	corev1 "k8s.io/api/core/v1"
 	apiextensionsv1 "k8s.io/apiextensions-apiserver/pkg/apis/apiextensions/v1"
-	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/tools/leaderelection/resourcelock"
@@ -134,8 +133,8 @@ func main() {
 	}
 
 	// The manager needs the scheme up front: the cache below is configured by type.
-	scheme := runtime.NewScheme()
-	kingpin.FatalIfError(clientgoscheme.AddToScheme(scheme), "Cannot add Kubernetes APIs to scheme")
+	// This is the manager's default scheme, so types you register on it still work.
+	scheme := clientgoscheme.Scheme
 	kingpin.FatalIfError(apisCluster.AddToScheme(scheme), "Cannot add cluster-scoped {{ .ProviderName }} APIs to scheme")
 	kingpin.FatalIfError(apisNamespaced.AddToScheme(scheme), "Cannot add namespaced {{ .ProviderName }} APIs to scheme")
 	kingpin.FatalIfError(apiextensionsv1.AddToScheme(scheme), "Cannot add api-extensions APIs to scheme")
