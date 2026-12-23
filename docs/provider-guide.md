@@ -259,6 +259,7 @@ add a Go test that you lack, because a seeded test would not match your logic. I
 | `update` says the generator is older | Install the newer one. To downgrade, set `version:` under `crossplane.go.kubebuilder.io` in `PROJECT` to the older version, and commit. |
 | `update` prints a line about the `build` submodule | Run the commands it prints if you want that commit. `update` never moves the submodule. |
 | Your `go` directive is higher than the generator's | Nothing. `update` keeps the higher one. |
+| Generated files now name your authors and publishing goes to another registry | This happens once, on a provider from v0.4.2 or older. Your own files keep their copyright line. See [Publishing](#6-publishing). |
 | A generated file lost its header | Delete it, commit, and run `update`, which creates it again. |
 
 **Never paste the generated header into your own file**, not even in a comment. The header is
@@ -278,7 +279,7 @@ image, so nothing else is pushed. The owner comes from `PROJECT_REPO` in your `M
 repository moves to another account, change `PROJECT_REPO`, and the registry follows.
 
 - Log in first, with a token that can write packages: `docker login ghcr.io`.
-- To use another registry, set `XPKG_REG_ORGS` in your `Makefile`, above the `include`.
+- If the repository is not on GitHub, or to use another registry, set `XPKG_REG_ORGS` in your `Makefile`, above the `include`.
 - `make publish` pushes nothing from a branch other than `main`, `master`, or `release-*`. In a CI job
   without a branch checked out, set `BRANCH_NAME=main`.
 

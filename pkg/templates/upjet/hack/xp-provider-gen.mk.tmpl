@@ -56,6 +56,9 @@ CRDDIFF_VERSION = v0.12.1
 REGISTRY_ORGS ?=
 IMAGES = $(PROJECT_NAME)
 -include build/makelib/imagelight.mk
+# imagelight.mk defines this only for a registry in REGISTRY_ORGS, and clean needs it.
+img.release.clean: ; @:
+.PHONY: img.release.clean
 
 # ====================================================================================
 # Setup XPKG
@@ -64,7 +67,7 @@ IMAGES = $(PROJECT_NAME)
 # image. It goes to the GitHub account that owns PROJECT_REPO. To publish
 # elsewhere, set XPKG_REG_ORGS in the Makefile, above the include.
 XPKG_REG_ORGS ?= ghcr.io/$(shell echo '$(word 2,$(subst /, ,$(PROJECT_REPO)))' | tr '[:upper:]' '[:lower:]')
-XPKG_REG_ORGS_NO_PROMOTE ?= $(XPKG_REG_ORGS)
+XPKG_REG_ORGS_NO_PROMOTE ?=
 XPKGS = $(PROJECT_NAME)
 -include build/makelib/xpkg.mk
 

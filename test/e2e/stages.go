@@ -26,7 +26,6 @@ import (
 const (
 	domain           = "example.com"
 	repo             = "github.com/xpg-e2e/provider-acme"
-	publishTarget    = "ghcr.io/xpg-e2e/provider-acme:"
 	provider         = "provider-acme"
 	group            = "sample"
 	apiVersion       = "v1alpha1"
@@ -36,6 +35,7 @@ const (
 	externalNS       = "default"
 	lifecycleTest    = "lifecycle"
 	targetGenerate   = "generate"
+	targetPublish    = "publish"
 	killGrace        = 5 * time.Second
 	pollArg          = "--poll=10s"
 	providerLabel    = "pkg.crossplane.io/provider"
@@ -1110,18 +1110,30 @@ func stageCreateTest(e *Env) error {
 	return refused(out, err, "already exist", "create-test over an existing test")
 }
 
-// stageBuildXpkg builds the package, and asks make what a publish would push:
-// the package alone, to the GitHub account that owns the repository.
-func stageBuildXpkg(e *Env) error {
-	if err := e.make("build"); err != nil {
-		return err
+// stagePublishPlan asks make what publish, promote and clean would do, and runs
+// none of them: a publish pushes the package once and nothing else, to the
+// GitHub account in PROJECT_REPO, and follows that when it changes.
+func stagePublishPlan(e *Env) error {
+	const newOwner = "PROJECT_REPO=github.com/New-Owner/" + provider
+	for _, tc := range []struct{ target, repo, want string }{
+		{targetPublish, "PROJECT_REPO=" + repo, "xpkg push"},
+		{targetPublish, newOwner, "xpkg push"},
+		{"promote", newOwner, "imagetools create -t"},
+	} {
+		out, err := e.makeIn(e.Dir, "-n", tc.target, "BRANCH_NAME=main", "CHANNEL=stable", tc.repo)
+		if err != nil {
+			return err
+		}
+		owner := strings.ToLower(strings.Split(tc.repo, "/")[1])
+		if err := contains(out, "ghcr.io/"+owner+"/"+provider+":", tc.target); err != nil {
+			return err
+		}
+		if err := contains(out, tc.want, tc.target); err != nil {
+			return err
+		}
+		if tc.target == targetPublish && (strings.Count(out, tc.want) != 1 || strings.Contains(out, "img.publish")) {
+			return fmt.Errorf("make publish pushes more than the package:\n%s", out)
+		}
 	}
-	out, err := e.makeIn(e.Dir, "-n", "publish", "BRANCH_NAME=main")
-	if err != nil {
-		return err
-	}
-	if strings.Contains(out, "img.publish") {
-		return fmt.Errorf("make publish pushes the image beside the package:\n%s", out)
-	}
-	return contains(out, publishTarget, "make -n publish")
+	return e.make("-n", "clean")
 }

@@ -66,10 +66,10 @@ func newInitConfig(t *testing.T) config.Config {
 	return cfg
 }
 
-// TestWriteInit_RequiresDomain pins that init rejects an
+// TestWriteInit_RequiresDomainAndRepo pins that init rejects an
 // empty --domain: it would produce a provider whose ProviderConfig group is
 // "" and whose CRDs get deleted by apis/generate.go's "no empty group" step.
-func TestWriteInit_RequiresDomain(t *testing.T) {
+func TestWriteInit_RequiresDomainAndRepo(t *testing.T) {
 	tests := []struct {
 		name    string
 		domain  string
@@ -83,7 +83,12 @@ func TestWriteInit_RequiresDomain(t *testing.T) {
 			wantErr: "domain",
 		},
 		{
-			name:   "valid domain is accepted",
+			name:    "empty repo is rejected, not guessed at",
+			domain:  testDomain,
+			wantErr: "repository is required",
+		},
+		{
+			name:   "valid domain and repo are accepted",
 			domain: testDomain,
 			repo:   testProviderRepo,
 		},

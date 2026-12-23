@@ -16,16 +16,8 @@ limitations under the License.
 
 package core
 
-import (
-	"fmt"
-	"os"
-	"path/filepath"
-	"strings"
-)
-
 type PluginConfig struct {
-	RepoPrefix string
-	Git        GitConfig
+	Git GitConfig
 }
 
 type GitConfig struct {
@@ -38,31 +30,8 @@ type GitConfig struct {
 
 func NewPluginConfig() *PluginConfig {
 	return &PluginConfig{
-		RepoPrefix: "github.com/crossplane-contrib",
-
 		Git: GitConfig{
 			BuildSubmoduleURL: "https://github.com/crossplane/build",
 		},
 	}
-}
-
-func (c *PluginConfig) GenerateDefaultRepo() string {
-	wd, err := os.Getwd()
-	if err != nil {
-		return fmt.Sprintf("%s/%s", c.RepoPrefix, defaultProviderName)
-	}
-
-	dirName := filepath.Base(wd)
-	dirName = strings.ToLower(dirName)
-	dirName = strings.ReplaceAll(dirName, "_", "-")
-
-	if !strings.HasPrefix(dirName, "provider-") {
-		if strings.HasPrefix(dirName, "crossplane-") {
-			dirName = strings.Replace(dirName, "crossplane-", "provider-", 1)
-		} else {
-			dirName = "provider-" + dirName
-		}
-	}
-
-	return fmt.Sprintf("%s/%s", c.RepoPrefix, dirName)
 }
