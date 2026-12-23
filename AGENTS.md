@@ -28,6 +28,8 @@ Prerequisites (Go version, gosec, Docker for e2e) are in
 - **Ownership contract** — a `// Code generated … DO NOT EDIT.` header (first 1024 bytes) marks a file tool-owned (`init` and `update` write through `core.Apply`, which overwrites it; `update` also removes it); never quote that line in your own file, even in a comment — it's a substring match and flips ownership. See [architecture.md §6](docs/architecture.md#6-ownership-contract-the-upgrade-foundation).
 - **Golden ownership test** (`templates/engine/ownership_test.go`) fails on any new template until you add it to `wantOwnership` — deliberate, not a bug.
 - **Prove template changes with a scaffold diff** (an old-vs-new binary's `init` and `create api` output, for both flavors; a git worktree gets the old binary cheaply) — never trust a template read alone.
+- **The same commands give the same files.** The e2e stage `repeat-scaffold` scaffolds twice and compares every byte, so a template or generator must not print a time, a random value or an unsorted map.
+- **`update` never adds a Go test** the project lacks, because a seeded test matches the seeded example logic, not the author's.
 - **`PROJECT`** holds flavor, upjet settings and the provenance `version:` stamp of whichever generator last ran `update`/`init`; a corrupt or unrecognized one is refused, not guessed at.
 - **`pkg/versions/dependencies.yaml`** pins a generated provider's dependencies (Renovate-tracked via a custom manager); `pkg/version/` is this CLI's own version, stamped into PROJECT — don't confuse the two.
 
@@ -36,7 +38,7 @@ Prerequisites (Go version, gosec, Docker for e2e) are in
 | Command | Purpose |
 |---------|---------|
 | `make reviewable` | mod-tidy + fmt/vet/lint/gosec/test + check-consistency — the same checks CI enforces |
-| `make e2e-native` / `make e2e-upjet` | The two e2e surfaces, each a full run in the Go stage harness in `test/e2e` |
+| `make e2e-native` / `make e2e-upjet` | A full e2e run for one flavor, from `test/e2e` |
 | `make e2e-native E2E_ARGS=--from=latest` / `make e2e-upjet E2E_ARGS=--from=latest` | Upgrade a provider scaffolded by the newest published release to this build; run both before shipping a change that affects `update` |
 | `make help` | List all targets |
 

@@ -1,66 +1,48 @@
-# Building an upjet provider
+# Build an upjet provider
 
-An **upjet** provider wraps a Terraform provider: its API types and controllers
-are *generated* from that provider's schema, so instead of writing reconcile
-logic you write configuration saying which Terraform resources to expose and
-how. Use this flavor when a good Terraform provider already exists for your API.
+An **upjet** provider wraps a Terraform provider. You choose which Terraform resources to expose.
+[Upjet](https://github.com/crossplane/upjet) generates their API types, controllers, and CRDs
+from the Terraform schema. If there is no good Terraform provider for your API, build a
+[native provider](provider-guide.md) instead.
 
-The two flavors differ in **where the truth about a kind lives**, and
-everything else — what you write, what `make generate` does, what adding a
-kind means — follows from that. Here the truth is external: a Terraform
-provider's schema. You name a resource ("expose `kubernetes_config_map`");
-upjet's own generator produces the API types, the controller and the CRDs
-from that schema, so `make generate` **is** the per-kind generation step, not
-a finalize step. In the native flavor the truth is internal — your own Go
-types and hand-written reconcile logic — and `make generate` only produces
-derived artifacts (deepcopy, CRDs) from what you already wrote by hand; that
-is [the provider guide](provider-guide.md)'s subject, and where to go if
-you'd rather design the API and write the reconcile logic yourself.
+```mermaid
+flowchart TD
+    S["Terraform provider<br/>schema and docs"] --> G["make generate"]
+    C["config/&lt;kind&gt;/config.go"] --> G
+    G --> T["API types and CRDs"]
+    G --> R["Controllers"]
+    R --> X["clients.go<br/>credentials"] --> P["Terraform provider"] --> A["Your API"]
+    classDef yours fill:#d1f0d9,stroke:#1a7f37,color:#0b3d1a
+    class C,X yours
+```
+
+You write the green files.
 
 ## 1. Scaffold
 
 ```bash
-xp-provider-gen init \
-  --domain=example.com --repo=github.com/you/provider-k8s \
+xp-provider-gen init --domain=example.com --repo=github.com/you/provider-k8s \
   --upjet \
   --terraform-provider=hashicorp/kubernetes \
   --terraform-provider-version=2.38.0
 ```
 
-`--terraform-provider` and `--terraform-provider-version` are required. The docs
-repository is guessed from the provider name and can be overridden with
-`--terraform-provider-repo` / `--terraform-provider-docs-path`.
+`--terraform-provider` and `--terraform-provider-version` are required. The generator derives the
+documentation repository from the provider name. If it is wrong, set `--terraform-provider-repo`
+and `--terraform-provider-docs-path`.
 
-The Terraform *CLI* version is not one of these: it is the generator's call, not
-yours. It lives in the tool's own `pkg/versions/dependencies.yaml` and is
-rendered into `TERRAFORM_VERSION` in `hack/xp-provider-gen.mk` — the tool-owned
-build pipeline your Makefile includes, refreshed by `xp-provider-gen update`. The whole upjet
-ecosystem stays below Terraform 1.6 because 1.6+ is BSL-licensed, which is a
-licensing question about what the ecosystem ships rather than something a
-single provider decides — so there is no flag to override it. If you set
-`TERRAFORM_VERSION` in your Makefile by hand, the fragment's
-`check-terraform-version` target still refuses anything `>= 1.6.0`.
-
-The tool-owned fragment also pins the Go toolchain `make` uses, with `export GOTOOLCHAIN ?=`.
-[The provider guide](provider-guide.md#the-go-toolchain) explains it and how to opt out when
-you work offline.
-
-Unlike a native provider, a freshly scaffolded upjet project **does not compile
-yet** — `cmd/provider` imports the API and controller packages that generation
-produces. That is expected; step 3 fixes it.
+The new project does not compile yet, because `cmd/provider` imports packages that step 3
+generates.
 
 ## 2. Add the resources you need
 
 ```bash
-xp-provider-gen create api \
-  --group=core --version=v1alpha1 --kind=Secret \
-  --terraform-resource=kubernetes_secret
+xp-provider-gen create api --group=core --version=v1alpha1 --kind=ConfigMap \
+  --terraform-resource=kubernetes_config_map
 ```
 
-This writes `config/secret/config.go` — where you tune the kind, its API group
-and its external-name strategy — and regenerates `config/zz_resources.go`, which
-tells upjet which Terraform resources to generate. Repeat per resource; the
-include list stays in step automatically.
+This command writes `config/configmap/config.go`, where you set the kind's API group and external
+name. It also adds the resource to `config/zz_resources.go`. Repeat it for each resource.
 
 ## 3. Generate
 
@@ -68,95 +50,59 @@ include list stays in step automatically.
 make generate
 ```
 
-That downloads Terraform, reads the provider schema into `config/schema.json`,
-scrapes the provider's docs into `config/provider-metadata.yaml`, then runs the
-upjet pipeline to produce API types (`zz_*_types.go`), controllers
-(`zz_controller.go`), CRDs and example manifests. It needs network access and
-takes a few minutes the first time.
+The first run needs network access and takes a few minutes. It downloads Terraform, reads the
+schema into `config/schema.json`, and reads the documentation into
+`config/provider-metadata.yaml`. Then it generates the types, controllers, CRDs, and example
+manifests.
 
-Re-run it after every `create api` and after changing anything under `config/`.
+Run it again after each `create api` and after each change under `config/`.
 
 ## 4. Map your credentials
 
-`internal/clients/clients.go` is yours: it turns a ProviderConfig into the
-Terraform setup the generated controllers run with. The credentials Secret holds
-the Terraform provider's own configuration as JSON, and is passed straight
-through — reshape it there if your provider expects something different.
+`internal/clients/clients.go` turns a ProviderConfig into the Terraform provider's configuration.
+The credentials Secret holds that configuration as JSON. Change `clients.go` if your provider
+expects another shape.
 
-Unlike the native flavor, an upjet provider scaffolds **two** ProviderConfig
-scopes: `apis/namespaced/v1beta1` (a namespaced `ProviderConfig` plus a
-cluster-scoped `ClusterProviderConfig`) and `apis/cluster/v1beta1` (a
-cluster-scoped `ProviderConfig`). Upjet's own generator pipeline expects a
-cluster and a namespaced provider config and generates both trees — see
-[upjet's own resource configuration guide](https://github.com/crossplane/upjet/blob/main/docs/configuring-a-resource.md).
-Both use the full `CommonCredentialSelectors`:
-a cross-namespace `secretRef`, plus `Filesystem` and `Environment` sources.
-`examples/providerconfig/providerconfig.yaml` ships one of each; whichever scope
-a request resolves through, `internal/clients/resolve.go` (tool-owned) turns it
-into what `clients.go` receives.
+Upjet generates cluster-scoped and namespaced resources, so the project has ProviderConfigs for
+both:
+
+| Resource scope | ProviderConfig kinds | Types |
+|---|---|---|
+| Namespaced | `ProviderConfig`, `ClusterProviderConfig` | `apis/namespaced/v1beta1` |
+| Cluster | `ProviderConfig` | `apis/cluster/v1beta1` |
+
+The API group of a namespaced resource has an extra `m`. For the domain `example.com`, it is
+`core.example.m.com`. Credentials can come from a Secret in any namespace, from a file, or from an
+environment variable. `examples/providerconfig/providerconfig.yaml` has an example of each kind.
 
 ## 5. Build and deploy
 
 ```bash
-make build
+make build                          # binary, image, and package
+make local-deploy                   # kind cluster, Crossplane, and your provider
+KUBECTL=kubectl ./test/setup.sh     # wait for the provider, apply the ProviderConfigs
 ```
 
-Every upjet `make` prints two `go.generate` override warnings. They are expected: the tool-owned
-fragment replaces the build submodule's `go.generate` recipe on purpose.
+`make local-deploy` creates the kind cluster `<provider>-e2e` and switches your `kubectl` context
+to it. The image contains Terraform and the Terraform provider, so the pod downloads nothing.
 
-The image bakes in what the controllers need at runtime: Terraform itself, the
-Terraform provider binary (mirrored into Terraform's filesystem-mirror layout,
-so no network access is needed at runtime), and a `.terraformrc` pointing at
-that mirror (`cluster/images/<provider>/terraformrc.hcl` — yours, seeded once).
-`cmd/provider`'s required flags (`--terraform-version`,
-`--terraform-provider-source`, `--terraform-provider-version`) are satisfied
-from the image's own `ENV`, so the pod starts with nothing extra to configure.
+Every upjet `make` prints two warnings about overriding `go.generate`. They are expected.
 
-```bash
-make local-deploy   # build, kind cluster, install Crossplane, deploy the provider
-```
+| Command | What it does |
+|---|---|
+| `make e2e` | Deploys, then runs uptest on each `examples/*/*.yaml` and the chainsaw tests |
+| `make test-behavior` | Runs the chainsaw tests on the current cluster |
+| `make e2e-clean` | Deletes the kind cluster |
 
-`local-deploy` creates a dedicated `<provider>-e2e` kind cluster (`KIND_CLUSTER_NAME`,
-same convention as the native flavor) rather than reusing whatever cluster you
-already have, and switches your `kubectl` context to it. Apply the
-scaffolded credentials Secret and ProviderConfig with `test/setup.sh`
-(yours, seeded once — waits for the provider package to become Healthy, then
-applies `examples/providerconfig/providerconfig.yaml`):
-
-```bash
-KUBECTL=kubectl ./test/setup.sh
-```
-
-`make e2e` runs the same deploy, then upstream's uptest lifecycle flow against every file
-under `examples/*/*.yaml` (except the ProviderConfig example) — the same wildcard convention
-the native flavor uses. The catch: `create api` cannot seed a real example for upjet, since
-nothing about a valid `spec.forProvider` is knowable before `make generate` produces the
-schema-derived types, so a fresh scaffold's `examples/` has nothing to test until you write
-one — see the worked example below, or `test/README.md` inside your scaffold for the exact
-steps (copy from `examples-generated/`, resolve `${...}` interpolations). `make test-behavior`
-and `make e2e-clean` work as on native. `make dev`, `make dev-clean` and `make test-integration`
-exist only on native, since they run the controller from source, which an upjet controller
-cannot do without Terraform, the provider plugin and the `TERRAFORM_*` env the image bakes in.
+`make e2e` has nothing to test until you write an example, as section 6 shows. `make dev` and
+`make test-integration` exist only on native.
 
 ## 6. Worked example: managing a ConfigMap with hashicorp/kubernetes
 
-```bash
-xp-provider-gen init --domain=example.com --repo=github.com/example/provider-k8s \
-  --upjet --terraform-provider=hashicorp/kubernetes --terraform-provider-version=2.38.0
-xp-provider-gen create api --group=core --version=v1alpha1 --kind=ConfigMap \
-  --terraform-resource=kubernetes_config_map
-make generate
-make build
-make local-deploy
-KUBECTL=kubectl ./test/setup.sh
-```
-
-Write `examples/core/configmap.yaml` — this is the one file `make e2e` and
-`create-test` will both use once it exists, so put it in place now rather than
-applying a throwaway manifest:
+Scaffold with the commands in sections 1 and 2, then run sections 3 and 5. Write
+`examples/core/configmap.yaml`:
 
 ```yaml
-# uptest.upbound.io/* annotations make this the make e2e lifecycle input too.
 apiVersion: core.example.m.com/v1alpha1
 kind: ConfigMap
 metadata:
@@ -177,114 +123,81 @@ spec:
     kind: ProviderConfig
 ```
 
-`core.example.m.com` is `<group>.<namespaced domain>` — `example.com` becomes
-`example.m.com` for the namespaced API group (see [§4](#4-map-your-credentials)).
-**The MR and its ProviderConfig/Secret must share a namespace** —
-`internal/clients/resolve.go`'s namespaced lookup requires it; the scaffold's
-own `examples/providerconfig/providerconfig.yaml` places both in
-`crossplane-system`, so the manifest above does too.
-
-Apply it and Crossplane creates a real `ConfigMap` named `example` in the
-`default` namespace with `data: {hello: world}`:
+The resource, its ProviderConfig, and the credentials Secret must be in one namespace. The
+scaffold puts the last two in `crossplane-system`.
 
 ```bash
 kubectl apply -f examples/core/configmap.yaml
+kubectl get configmap example -n default -o jsonpath='{.data}'
 ```
 
-The external name is the Terraform ID `kubernetes_config_map` uses —
-`namespace/name` — so `crossplane.io/external-name` becomes `default/example`.
-Editing `spec.forProvider.data` and re-applying updates the real object in
-place through Terraform's own update path (no delete-and-recreate); deleting
-the MR deletes the ConfigMap. Once this file exists, `make e2e` picks it up by
-wildcard with no further wiring, and `xp-provider-gen create-test --name=configmap-basic --kind=ConfigMap`
-derives a chainsaw behavior test from the same file.
+```
+{"hello":"world"}
+```
 
-No credentials are needed for this example: the scaffolded Secret ships
-`credentials: "{}"`, which `hashicorp/kubernetes` reads as an empty provider
-block and falls through to in-cluster ServiceAccount detection — and
-Crossplane's own system RBAC already grants that ServiceAccount access to
-ConfigMaps. This is specific to `hashicorp/kubernetes`; a provider wrapping a
-cloud API needs real credentials in that Secret.
+When you change `data` and apply again, the ConfigMap changes in place. When you delete the
+resource, the ConfigMap goes too. Its external name is the Terraform ID, `default/example`.
+
+This example needs no credentials. The Secret holds `{}`, so `hashicorp/kubernetes` uses the pod's
+own ServiceAccount. A cloud API needs real credentials.
+
+`make e2e` now tests this file. To add a chainsaw test for it, run:
+
+```bash
+xp-provider-gen create-test --name=configmap-basic --kind=ConfigMap
+```
+
+For another kind, start from its file in `examples-generated/`. Replace each `${...}` value,
+because Terraform expressions are copied as plain text.
 
 ## 7. Bumping the Terraform provider
 
+Commit your work, then run `update` with the new version:
+
 ```bash
-xp-provider-gen update --terraform-provider-version=2.38.0
+xp-provider-gen update --terraform-provider-version=<new-version>
 ```
 
-rewrites both Makefile version lines — `TERRAFORM_PROVIDER_VERSION` and the `_v<version>_`
-marker in `TERRAFORM_NATIVE_PROVIDER_BINARY` — then runs the rest of `update` as usual:
-generator refresh, framework dependency bump, `make generate`, `go mod tidy`, `make
-reviewable`. That coupling is deliberate: there is no way to bump only the Terraform
-provider version through `update` — a generator upgrade and framework dependency bump ride
-along in the same diff. The flag refuses a non-semver value, an inherited
-`TERRAFORM_PROVIDER_VERSION` or `TERRAFORM_NATIVE_PROVIDER_BINARY` environment variable
-(either would silently win over the Makefile's `?=` assignment), and a non-upjet project. Run it on a clean tree, same as plain `update`, so the result
-is reviewable as a diff.
+It changes both version lines in your Makefile, then does everything a plain `update` does. To
+change only the Terraform provider, edit `TERRAFORM_PROVIDER_VERSION` and
+`TERRAFORM_NATIVE_PROVIDER_BINARY` by hand and run `make generate`.
 
-To bump *only* the version, without the generator refresh, edit `TERRAFORM_PROVIDER_VERSION`
-and `TERRAFORM_NATIVE_PROVIDER_BINARY` in the Makefile by hand instead, then run `make
-generate`. The `.work/` caches are keyed on `source@version`
-(`.work/terraform@<version>`, `.work/<terraform-provider-source>@<version>`), so each
-version gets its own Terraform lock and docs clone — there is no stale lock to clear first.
+```mermaid
+flowchart TD
+    B["New Terraform<br/>provider version"] --> G["make generate"]
+    G --> Q{"Did the resource's<br/>schema change?"}
+    Q -->|No| N["No diff"]
+    Q -->|Yes| C["Review the new types<br/>and CRDs"]
+    Q -->|Resource removed| X["Build fails:<br/>undefined: Kind"]
+    X --> R["Delete config/&lt;kind&gt;/ and its<br/>zz_resources.go entries"] --> G
+```
 
-Three things to expect once generation succeeds:
+The flag refuses a version that is not semantic, and a native provider. It also refuses to run
+while `TERRAFORM_PROVIDER_VERSION` or `TERRAFORM_NATIVE_PROVIDER_BINARY` is set in your
+environment, because that value would win over the Makefile.
 
-- **Most kinds won't change.** A bump only reshapes a kind if its own Terraform schema
-  changed between the two versions — `git diff` showing nothing for your kind means the
-  schema didn't change, not that something went wrong.
-- **`TERRAFORM_NATIVE_PROVIDER_BINARY` is a second version string.** `update
-  --terraform-provider-version` keeps it in sync automatically; bumping the Makefile by hand
-  means updating it yourself too (`terraform-provider-<name>_v<version>_x5`) — Terraform's
-  filesystem-mirror install matches by directory, not filename, so nothing reads a stale
-  value incorrectly today, but it is one more thing to explain later.
-- **A resource the new version drops breaks the build, not just "stops updating."** If a
-  configured Terraform resource type disappears from the bumped schema, `make generate`
-  cleans up its own generated files but leaves `config/<kind>/config.go` and its
-  `config/zz_resources.go` entry pointing at a type that no longer exists
-  (`angryjet: undefined: <Kind>`). There is no `remove api`: delete `config/<kind>/` and its
-  import/`.Configure`/`.TerraformResource` entries from `config/zz_resources.go` by hand, then
-  regenerate.
+The generator sets the version of the Terraform CLI, and `make` refuses 1.6.0 or later. Those
+versions have the BSL license.
 
-Your Makefile is the single record of which Terraform provider version this
-project is built against. `PROJECT` deliberately does not keep a second copy:
-it stores only `terraform_resource_prefix` (the one thing `create api` reads
-back, to validate `--terraform-resource`), so a Makefile bump cannot leave a
-stale duplicate behind to contradict it.
+## What you own
 
-## What you own, and what the tool does
-
-| Yours | Tool's |
+| Yours | Generated |
 |---|---|
-| `config/<kind>/config.go` — per-resource configuration | `config/provider.go`, `config/zz_resources.go` |
-| `internal/clients/clients.go` — credentials → Terraform setup | `internal/clients/resolve.go` |
-| `apis/*/v1beta1/types.go` — ProviderConfig spec | the `go:generate` chain, generator entrypoint, ProviderConfig controllers |
-| `Makefile` — project and `TERRAFORM_PROVIDER_*` variables, your own targets | `hack/xp-provider-gen.mk` — the build pipeline, Terraform CLI version, schema download |
+| `config/<kind>/config.go` | `config/provider.go`, `config/zz_resources.go` |
+| `internal/clients/clients.go` | `internal/clients/resolve.go` |
+| `apis/*/v1beta1/types.go` | ProviderConfig controllers, `cmd/provider/main.go` |
+| `Makefile`, with your Terraform provider version | `hack/xp-provider-gen.mk`, with the build steps |
+| `package/crossplane.yaml`, `test/`, `AGENTS.md` | Every `zz_*` file, from `make generate` |
 
-Tool-owned files carry the `DO NOT EDIT` header, and `xp-provider-gen update`
-refreshes them after you upgrade the generator — picking up a fix only a newer
-generator carries (for example, a wrong hard-coded API group in
-`apis/*/register.go`). On a clean tree it re-renders the upjet plumbing, bumps
-the framework dependency set, then runs `make generate`, `go mod tidy` and
-`make reviewable`, leaving the result for `git diff`. Unlike on a native
-provider, it never recreates a missing user-owned file — some need init-time
-Terraform settings PROJECT does not keep, so it recreates none — and lists the
-ones it skipped instead. Plain `update` does not touch the wrapped Terraform
-provider's version, which lives in the user-owned Makefile; `update
---terraform-provider-version` bumps that too, folded into the same refresh —
-see [§7](#7-bumping-the-terraform-provider).
-Everything without the header is yours forever, and everything upjet itself
-generates (`zz_*`) is reproduced by `make generate` and should not be edited
-either.
+`docs/ownership.md` in your provider has the full list. Replace the placeholder maintainer in
+`package/crossplane.yaml` before you publish.
 
-An upjet scaffold also ships `AGENTS.md`, `README.md`, `OWNERS.md`,
-`package/crossplane.yaml` and a `test/` tree (`test/setup.sh`, `test/README.md`)
-— all yours, seeded once, same as the native flavor. Replace the placeholder
-maintainer in `package/crossplane.yaml` before you publish. `docs/ownership.md` lists the exact, always-accurate split.
+[Upgrading](provider-guide.md#5-upgrading) works as on native, with one difference. When a file of
+yours is missing, `update` reports it and does not create it again. The
+[Go toolchain](provider-guide.md#the-go-toolchain) and
+[Secret cache](provider-guide.md#memory-on-large-clusters) settings are the same on both flavors.
 
-## Where to look next
+## Find out more
 
-- [upjet's resource configuration guide](https://github.com/crossplane/upjet/blob/main/docs/configuring-a-resource.md)
-  — external names, references, sensitive fields, late initialization.
-- [docs/templates.md](templates.md) — how this flavor's templates are organised
-  if you want to change what a scaffold contains.
+- [Upjet's resource configuration guide](https://github.com/crossplane/upjet/blob/main/docs/configuring-a-resource.md)
+  covers external names, references, and sensitive fields.

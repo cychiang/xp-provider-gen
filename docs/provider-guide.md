@@ -1,19 +1,21 @@
-# Building and upgrading a provider
+# Build and upgrade a native provider
 
-How to scaffold a Crossplane provider with `xp-provider-gen`, write your logic in
-the right places, and take framework upgrades without losing that logic.
+This guide is for a **native** provider, where you design the API and write the reconcile logic.
+To wrap a Terraform provider, read the [upjet guide](upjet-provider.md). To learn by building
+one, follow the [tutorial](tutorial.md).
 
-This covers the **native** flavor, where you design the API and write the
-reconcile logic yourself. Wrapping a Terraform provider instead? See
-[docs/upjet-provider.md](upjet-provider.md), which explains why the two
-flavors differ and what that means for adding a kind.
+```mermaid
+flowchart TD
+    R["Managed resource<br/>changes"] --> W["wiring.go<br/>reconciler"]
+    W --> C["connector.go<br/>reads ProviderConfig<br/>and credentials"]
+    C --> P["client.go<br/>NewClient"]
+    P --> E["external.go<br/>Observe, Create,<br/>Update, Delete"]
+    E --> X["Your API"]
+    classDef yours fill:#d1f0d9,stroke:#1a7f37,color:#0b3d1a
+    class P,E yours
+```
 
-Prefer a walkthrough? [The tutorial](tutorial.md) builds a working provider
-end-to-end on a local kind cluster.
-
-If you only read one thing: **files carrying a generated-code header are rewritten
-by `xp-provider-gen update`; everything else is yours forever.** Your provider ships
-a generated `docs/ownership.md` listing exactly which is which.
+You write the green files. The generator owns the others.
 
 ## 1. Scaffold
 
@@ -22,64 +24,55 @@ xp-provider-gen init --domain=example.com --repo=github.com/you/provider-acme
 xp-provider-gen create api --group=compute --version=v1alpha1 --kind=Instance
 ```
 
-`init` creates the project, wires the crossplane build submodule pinned at the commit
-this generator version records as its `build_ref`, runs code generation, and leaves a
-single clean commit. `create api` adds a kind and folds
-into that commit until you make one of your own.
+`init` creates the project, adds the `crossplane/build` submodule, generates code, runs
+`make reviewable`, and commits. `create api` adds a kind. Both leave a clean working tree.
 
-Both leave a clean working tree. If yours is dirty afterwards, that is a bug worth
-reporting. Both commit as your git identity. `init --git-name` and `--git-email` replace
-`user.name` and `user.email` for the commit `init` makes. A `create api` amend keeps that author
-and records your git identity as the committer. A name or email that neither the flags nor
-git's `user.name` and `user.email` supply falls back to
-`xp-provider-gen <xp-provider-gen@example.com>`. Neither writes an identity into `.git/config`.
+### Commits while you scaffold
+
+```mermaid
+flowchart LR
+    A["init<br/>Initial commit"] --> B["create api<br/>amends it"]
+    B --> C["Your first<br/>commit"] --> D["create api<br/>adds a commit"]
+```
+
+- Make your own first commit before you push. Otherwise the next `create api` amends a commit
+  that you already pushed.
+- `create api` stages the whole working tree. Commit or stash unrelated edits first.
+- Commits use your git identity. `init --git-name` and `--git-email` replace it for the commit
+  that `init` makes. With no identity at all, the author is
+  `xp-provider-gen <xp-provider-gen@example.com>`. Neither command writes to `.git/config`.
 
 ### The Go toolchain
 
-`hack/xp-provider-gen.mk` exports `GOTOOLCHAIN ?= go<go_version>+auto` above the Go
-build includes, where `<go_version>` is the release in `pkg/versions/dependencies.yaml`.
-It caps `make` at that release, so a newer Go on your host, which the pinned
-golangci-lint cannot type-check, does not break `make lint` or `make reviewable` with
-`could not import`. The `go.mod` `go` directive stays free of a `toolchain` line.
+`hack/xp-provider-gen.mk` sets `GOTOOLCHAIN` so that `make` uses the Go release this generator
+was tested with. A newer Go on your machine would break the pinned golangci-lint with
+`could not import`. A `GOTOOLCHAIN` that is already in your environment wins over this setting.
 
-Because of `?=`, any `GOTOOLCHAIN` already in your environment wins over that line,
-including `auto`, which brings the failure back on a host whose Go is newer than the
-linter.
+- **Offline.** Install the Go release that the fragment names, put it first on your `PATH`, and
+  run `export GOTOOLCHAIN=local` before `make`.
+- **In CI.** `actions/setup-go` exports `GOTOOLCHAIN=local`. Set `go-version-file: go.mod` so
+  that the installed Go matches.
 
-**Work offline.** The `+auto` suffix lets Go download `go<go_version>` when it is not
-installed, and an offline host cannot. To opt out of the line, install that Go release,
-put it first on your `PATH`, and run `export GOTOOLCHAIN=local` before `make`. With
-`GOTOOLCHAIN=local`, a host Go newer than the pin makes `make lint` fail with `typecheck`,
-the failure the line prevents. A host Go older than the `go` directive fails earlier, with
-`go.mod requires go >= <version>`.
+## 2. Write your code
 
-`actions/setup-go` exports `GOTOOLCHAIN=local`, so a CI job needs its installed Go to match
-the pin. Install it with `go-version-file: go.mod`, or clear the variable before `make`.
-
-## 2. What you actually write
-
-| You want to | Edit |
+| To do this | Edit |
 |---|---|
-| Implement observe/create/update/delete | `internal/controller/<kind>/external.go` |
-| Add spec/status fields to a kind | `apis/<group>/<version>/<kind>_types.go` |
+| Observe, create, update, and delete | `internal/controller/<kind>/external.go` |
+| Test that logic | `internal/controller/<kind>/external_test.go` |
+| Add spec or status fields to a kind | `apis/<group>/<version>/<kind>_types.go` |
 | Build the API client from credentials | `internal/provider/client.go` |
-| Add CLI flags, adjust controller options | `internal/provider/options.go` |
+| Add flags or change controller options | `internal/provider/options.go` |
 | Add settings to the ProviderConfig | `apis/v1alpha1/types.go` |
-| Name the package's maintainer and description | `package/crossplane.yaml` |
+| Name the package's maintainer | `package/crossplane.yaml` |
 
-Everything else — the connector, ProviderConfig resolution, credential extraction,
-controller registration, `main.go` — is generated and maintained for you.
+Run `make generate` after you change a `types.go` file.
 
 ### The external client
 
-`external.go` holds only your business logic. The connector has already resolved
-credentials and built your client by the time it is called:
+By the time a method in `external.go` runs, the connector has read the credentials and built
+your client:
 
 ```go
-type External struct {
-	client *provider.Client
-}
-
 func (e *External) Observe(ctx context.Context, mg resource.Managed) (managed.ExternalObservation, error) {
 	cr, ok := mg.(*v1alpha1.Instance)
 	if !ok {
@@ -87,7 +80,7 @@ func (e *External) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 	}
 
 	got, err := e.client.GetInstance(ctx, meta.GetExternalName(cr))
-	if kerrors.IsNotFound(err) {
+	if acme.IsNotFound(err) {
 		return managed.ExternalObservation{ResourceExists: false}, nil
 	}
 	if err != nil {
@@ -102,17 +95,29 @@ func (e *External) Observe(ctx context.Context, mg resource.Managed) (managed.Ex
 }
 ```
 
+`GetInstance` and `acme.IsNotFound` stand for your own API client. What `Observe` returns
+decides the next call:
+
+```mermaid
+flowchart TD
+    O["Observe"] --> E{"ResourceExists?"}
+    E -->|No| C["Create"]
+    E -->|Yes| D{"Resource is<br/>being deleted?"}
+    D -->|Yes| X["Delete"]
+    D -->|No| U{"ResourceUpToDate?"}
+    U -->|No| P["Update"]
+    U -->|Yes| W["Wait for the<br/>next poll"]
+```
+
+A resource that is being deleted and no longer exists needs no call. The reconciler removes its
+finalizer.
+
 ### The API client
 
-`client.go` turns a resolved ProviderConfig into whatever your API needs:
+`NewClient` turns a ProviderConfig into the client that `external.go` uses:
 
 ```go
-type Client struct {
-	http *http.Client
-	base string
-}
-
-func NewClient(ctx context.Context, cfg ClientConfig) (*Client, error) {
+func NewClient(_ context.Context, cfg ClientConfig) (*Client, error) {
 	var creds struct {
 		Token string `json:"token"`
 	}
@@ -123,11 +128,10 @@ func NewClient(ctx context.Context, cfg ClientConfig) (*Client, error) {
 }
 ```
 
-Note `cfg.Spec.Endpoint` — that field does not exist until you add it.
-
 ### Adding settings to the ProviderConfig
 
-`apis/v1alpha1/types.go` is yours. Add a field:
+The example above reads `cfg.Spec.Endpoint`. To make it exist, add the field in
+`apis/v1alpha1/types.go` and run `make generate`:
 
 ```go
 type ProviderConfigSpec struct {
@@ -139,26 +143,18 @@ type ProviderConfigSpec struct {
 }
 ```
 
-Run `make generate`, and it is available as `cfg.Spec.Endpoint` in `NewClient`.
-Nothing between the two needs changing — the connector passes the whole spec
-through.
-
 ### Where credentials come from
 
-A ProviderConfig is namespaced, and so are its credentials: `secretRef` names a
-Secret in **the ProviderConfig's own namespace** (it has no `namespace` field).
-That is deliberate — it keeps one tenant's config from reaching another's
-Secrets. The available sources are `Secret`, `None` and `InjectedIdentity`.
+The credentials source is `Secret`, `None`, or `InjectedIdentity`. A `secretRef` names a Secret
+in the ProviderConfig's own namespace, so one tenant's config cannot read another tenant's
+Secret.
 
-For pod identity, IRSA or workload identity, set the credentials source to
-`None`. `cfg.Credentials` is then empty, and you build the client from ambient
-identity. `cfg.Kube` is available for any lookup the generator did not do for
-you.
+For workload identity, use `None`. `cfg.Credentials` is then empty, and you build the client
+from the pod's identity. `cfg.Kube` is a cluster client for any other lookup.
 
 ### CLI flags
 
-`options.go` and `client.go` are the same package, so a flag reaches client
-construction with no plumbing:
+`options.go` and `client.go` are in one package, so `NewClient` can read a flag directly:
 
 ```go
 var region = new(string)
@@ -166,38 +162,36 @@ var region = new(string)
 func Flags(app *kingpin.Application) {
 	region = app.Flag("region", "Target region.").Envar("REGION").Default("us-east-1").String()
 }
-
-func Configure(o *controller.Options) error {
-	if *region == "" {
-		return errors.New("region must not be empty")
-	}
-	return nil
-}
 ```
 
-`Flags` runs before parsing; `Configure` runs after, and returning an error aborts
-startup with a clear message instead of failing later inside a controller.
+`Configure` runs after the flags are parsed. An error from it stops startup.
 
 ### Per-kind reconciler options
 
-`wiring.go` is generated, but it calls `ReconcilerOptions` from your `external.go`,
-so per-kind tuning survives updates:
+`ReconcilerOptions` in `external.go` sets options for one kind:
 
 ```go
-func ReconcilerOptions(mgr ctrl.Manager, o controller.Options) ([]managed.ReconcilerOption, error) {
+func ReconcilerOptions(mgr ctrl.Manager, _ controller.Options) ([]managed.ReconcilerOption, error) {
 	return []managed.ReconcilerOption{
 		managed.WithInitializers(managed.NewNameAsExternalName(mgr.GetClient())),
 	}, nil
 }
 ```
 
-Return an error rather than panicking: controllers start from inside a CRD-readiness
-gate callback, where a panic surfaces with no context.
+### Memory on large clusters
+
+- **Secrets.** By default, the first Secret that the provider reads makes it cache every Secret in
+  the cluster. With `--no-enable-secret-cache`, or `ENABLE_SECRET_CACHE=false`, it reads each
+  Secret from the API server instead. That uses less memory and makes more API calls.
+- **CRDs.** The provider watches CRDs to start each controller when its CRD is ready. It drops
+  their schemas before it caches them.
+- **CRD events.** To ignore CRDs from other API groups, set
+  `o.Groups = []string{"compute.example.com"}` in `Configure`. List every group that you serve.
+  The controller for a missing group never starts, and nothing reports an error.
 
 ## 3. Names you must not rename
 
-Generated code calls these six by name (the full seam contract is in
-[architecture.md §8](architecture.md#8-seams-the-modular-layout)). Renaming any of them breaks the build:
+Generated code calls these six names. You can change anything else in their files.
 
 | Name | File |
 |---|---|
@@ -205,110 +199,73 @@ Generated code calls these six by name (the full seam contract is in
 | `Flags`, `Configure` | `internal/provider/options.go` |
 | `NewExternal`, `ReconcilerOptions` | `internal/controller/<kind>/external.go` |
 
-You can change anything else about them — add fields to `Client`, add helpers, split
-files in the package. Only the names and signatures above are fixed.
-
 ## 4. Testing your provider
 
-The scaffold seeds a complete e2e suite — `test/` plus a per-kind example under
-`examples/` — all user-owned, seeded once and never touched by `update`:
+`create api` seeds three tests for each kind. All three are yours to edit.
 
-- `examples/<group>/<kind>.yaml` per kind — both a usage example and
-  [uptest](https://github.com/crossplane/uptest)'s lifecycle input via its
-  `uptest.upbound.io/*` annotations: create → assert `Ready,Synced` → delete.
-  Picked up by wildcard; adding kinds needs no wiring.
-- `test/behavior/<kind>-pause/` per kind — a seed
-  [chainsaw](https://kyverno.github.io/chainsaw/) test proving `crossplane.io/paused`
-  actually stops reconciliation. Copy its pattern, or scaffold new tests with
-  `xp-provider-gen create-test`.
+| Seeded file | What it checks |
+|---|---|
+| `internal/controller/<kind>/external_test.go` | What `Observe` reports for each state, and that `Create` and `Update` leave the resource up to date |
+| `examples/<group>/<kind>.yaml` | [uptest](https://github.com/crossplane/uptest) creates the resource, waits for `Ready` and `Synced`, then deletes it |
+| `test/behavior/<kind>-pause/` | [chainsaw](https://kyverno.github.io/chainsaw/) checks that `crossplane.io/paused` stops reconciliation |
 
-| Command | What it proves | kind cluster | Lifecycle |
-|---|---|---|---|
-| `make e2e` | the full story: xpkg builds, Crossplane installs it, every kind's lifecycle passes, behavior tests pass | `<provider>-e2e` | recreated per run, **left running**; `make e2e-clean` removes it |
-| `make test-integration` | fast loop: your reconcile logic, controller run from source | `<provider>-integration` | created and removed per run |
-| `make test-behavior` | just the chainsaw tests | whatever kubectl points at | untouched |
-| `make dev` / `dev-clean` | interactive development | `<provider>-dev` | explicit create/delete |
+The unit test matches the example logic in `external.go`, so change the two together.
+`create-test` adds more chainsaw tests.
 
-One name per purpose, printed in every message — none of these can ever touch a
-cluster the project didn't create. `make e2e` and `make dev` do switch your
-current kubectl context while running.
+| Command | What it runs | Cluster |
+|---|---|---|
+| `make test` | Unit tests | None |
+| `make test-integration` | Your controller from source | `<provider>-integration`, removed after the run |
+| `make test-behavior` | The chainsaw tests | Your current `kubectl` context |
+| `make e2e` | The built package, uptest, and chainsaw | `<provider>-e2e`, kept until `make e2e-clean` |
+| `make dev` | Your controller from source, for you to try | `<provider>-dev`, kept until `make dev-clean` |
+
+`make e2e` and `make dev` switch your current `kubectl` context.
 
 ## 5. Upgrading
 
-This is the payoff. When a new `xp-provider-gen` ships — a crossplane-runtime bump,
-a fix to the controller wiring, a new framework feature:
+Install the new generator, then run:
 
 ```bash
-git status                 # must be clean; update refuses otherwise
+git status                 # must be clean
 xp-provider-gen update
 git diff                   # review
 make reviewable
 git add -A && git commit -m "chore: update provider core"
 ```
 
-When `update` changes nothing, the last command reports `nothing to commit`.
+```mermaid
+flowchart TD
+    S["update"] --> C{"Clean tree, valid PROJECT,<br/>generator not older?"}
+    C -->|No| R["Refuses and<br/>says why"]
+    C -->|Yes| F["Rewrites generated files<br/>Removes retired ones"]
+    F --> G["Bumps go.mod"]
+    G --> V["Runs make generate<br/>and make reviewable"]
+    V -->|Pass| D["Leaves the diff<br/>uncommitted"]
+    V -->|Fail| E["Prints the commands<br/>that undo it"]
+```
 
-After upgrading the generator, run `update` before `create api`: `create api` refuses when the
-generator differs from the one that last updated the project.
+**Expect these in the diff:** files with the generated header, `go.mod` and `go.sum`,
+`zz_generated.*`, CRDs, and `PROJECT`. A new release can also add a file that you did not have.
+`update` never adds a Go test, because a seeded test would not match your logic.
 
-`update` refuses outright if PROJECT declares an unknown `flavor:` value, or `flavor: upjet`
-with no `upjet:` settings block. It refuses a PROJECT with no plugin block or an empty `flavor:` the same way.
+**Report a bug if you see these:** changes to `external.go`, `client.go`, `options.go`, a
+`*_types.go` file, `AGENTS.md`, or your `Makefile`.
 
-`update` also refuses when the generator running is an older clean
-release than the one that last updated this project, naming both versions; to downgrade
-deliberately, edit `version:` under the `crossplane.go.kubebuilder.io` plugin in PROJECT,
-commit it, then run `update` again.
+| Situation | What to do |
+|---|---|
+| You want a list of files, not counts | Run `update --verbose`. |
+| `create api` refuses after you upgrade the generator | Run `update` first. |
+| `update` says the generator is older | Install the newer one. To downgrade, edit `version:` under `crossplane.go.kubebuilder.io` in `PROJECT`, and commit. |
+| `update` prints a line about the `build` submodule | Run the commands it prints if you want that commit. `update` never moves the submodule. |
+| Your `go` directive is higher than the generator's | Nothing. `update` keeps the higher one. |
+| A generated file lost its header | Delete it, commit, and run `update`, which creates it again. |
 
-`update` does six things:
+**Never paste the generated header into your own file**, not even in a comment. `update` finds
+generated files by that line, so it would overwrite or delete yours.
 
-1. Regenerates every tool-owned file from the current templates. A file whose content
-   already matches is not rewritten: the summary counts it as `Unchanged`, and only files
-   whose content actually changed count as `Refreshed`.
-2. Seeds any file that is new in this version.
-3. **Skips every user-owned file**, whether or not it has changed.
-4. Removes any tracked, tool-owned file this version no longer produces — a
-   template this generator retired since you last updated.
-5. Raises `go.mod`'s `go` directive to the generator's Go version if yours is lower
-   (a higher one you set is kept), then bumps the framework dependency versions via
-   `go get`, leaving your own requires alone.
-6. Runs `go mod tidy`, `make generate` and `make reviewable`, and refuses if any of
-   them fail — this is why the diff also contains regenerated `zz_generated.*` and CRDs.
+## Find out more
 
-`update` prints counts by default; `update --verbose` also lists each file under
-`Refreshed`, `Unchanged`, `Added` and `Kept` (user-owned) headings.
-
-`update` never moves the `build` submodule. When yours is at a different commit than
-`build_ref`, it prints one line naming both commits and the commands that move it; the
-commit is yours to take or not.
-
-It stops there deliberately — no commit — so `git diff` is your review surface.
-
-**What you should see in that diff:** tool-owned files (including the build pipeline in
-`hack/xp-provider-gen.mk`), `go.mod` / `go.sum` version lines, regenerated
-`zz_generated.*` and CRDs, `PROJECT` (stamped with the generator version that just ran), and
-occasionally a deleted tool-owned file the summary names.
-
-**What you should never see:** `external.go`, `client.go`, `options.go`, any
-`*_types.go`, `AGENTS.md`, or your `Makefile`. If one appears, that is a bug in the generator, not
-something to work around — please report it with the diff. Never paste the generated-file
-header line into a file of your own, even in a comment: step 3 and step 4 both key off that
-one substring, so a file that merely quotes it reads as tool-owned and can be overwritten or
-deleted the same as a real generated file.
-
-If a tool-owned file lost its header by accident, `update` keeps it as yours, and the lint in
-its closing `make reviewable` covers it like any file you wrote. To get the generated version
-back instead, delete the file and commit the deletion, since `update` refuses a dirty working
-tree. Then run `update`, which seeds the file again with its header.
-
-If a step fails midway, the error message spells out the exact revert steps: `git reset
---hard` to restore modified tool-owned files, plus `rm -rf` for any file this run seeded (those
-are untracked, so `git reset --hard` alone leaves them behind). That is why the clean-tree
-precondition exists.
-
-## 6. Where to look next
-
-- `docs/ownership.md` **inside your provider** — the generated, always-accurate list
-  of which files are yours.
-- `AGENTS.md` inside your provider — a short orientation for humans and coding
-  agents. It is yours; add project-specific guidance to it.
-- [docs/architecture.md](architecture.md) — how the generator itself is built.
+- `docs/ownership.md` in your provider lists every file and its owner.
+- `AGENTS.md` in your provider is a short guide for people and coding agents. It is yours to edit.
+- [Architecture](architecture.md) explains how the generator works.
