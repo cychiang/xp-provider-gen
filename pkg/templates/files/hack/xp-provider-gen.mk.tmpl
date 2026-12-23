@@ -17,6 +17,8 @@
 
 NPROCS ?= 1
 GO_TEST_PARALLEL := $(shell echo $$(( $(NPROCS) / 2 )))
+# The Go module path, which stays the same when PROJECT_REPO names a new owner.
+GO_PROJECT ?= $(shell sed -n 's/^module //p' go.mod)
 GO_STATIC_PACKAGES = $(GO_PROJECT)/cmd/provider
 GO_LDFLAGS += -X $(GO_PROJECT)/internal/version.Version=$(VERSION)
 GO_SUBDIRS += cmd internal apis

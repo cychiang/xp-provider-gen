@@ -259,6 +259,8 @@ add a Go test that you lack, because a seeded test would not match your logic. I
 | `update` says the generator is older | Install the newer one. To downgrade, set `version:` under `crossplane.go.kubebuilder.io` in `PROJECT` to the older version, and commit. |
 | `update` prints a line about the `build` submodule | Run the commands it prints if you want that commit. `update` never moves the submodule. |
 | Your `go` directive is higher than the generator's | Nothing. `update` keeps the higher one. |
+| Your provider is from v0.4.2 or older, and you ran `init` without `--repo` | `PROJECT_REPO` in your `Makefile` names `github.com/crossplane-contrib`. Change it to your own repository before you run `make publish`. `update` does not need `--repo`. |
+| `go.mod` moves to Go 1.27 | `make` downloads that Go for you. If your CI installs Go itself, raise the version there. |
 | Generated files now name your authors and publishing goes to another registry | This happens once, on a provider from v0.4.2 or older. Your own files keep their copyright line. See [Publishing](#6-publishing). |
 | A generated file lost its header | Delete it, commit, and run `update`, which creates it again. |
 
@@ -276,7 +278,7 @@ make publish
 
 `make publish` pushes the package to `ghcr.io/<owner>/<provider>`. The package contains the controller
 image, so nothing else is pushed. The owner comes from `PROJECT_REPO` in your `Makefile`. If the
-repository moves to another account, change `PROJECT_REPO`, and the registry follows.
+repository moves to another account, change `PROJECT_REPO`, and the registry follows. Your Go module path can stay as it is.
 
 - Log in first, with a token that can write packages: `docker login ghcr.io`.
 - If the repository is not on GitHub, or to use another registry, set `XPKG_REG_ORGS` in your `Makefile`, above the `include`.
