@@ -26,6 +26,7 @@ import (
 const (
 	domain           = "example.com"
 	repo             = "github.com/xpg-e2e/provider-acme"
+	publishTarget    = "ghcr.io/xpg-e2e/provider-acme:"
 	provider         = "provider-acme"
 	group            = "sample"
 	apiVersion       = "v1alpha1"
@@ -1107,4 +1108,20 @@ func stageCreateTest(e *Env) error {
 	}
 	out, err := e.head(create...)
 	return refused(out, err, "already exist", "create-test over an existing test")
+}
+
+// stageBuildXpkg builds the package, and asks make what a publish would push:
+// the package alone, to the GitHub account that owns the repository.
+func stageBuildXpkg(e *Env) error {
+	if err := e.make("build"); err != nil {
+		return err
+	}
+	out, err := e.makeIn(e.Dir, "-n", "publish", "BRANCH_NAME=main")
+	if err != nil {
+		return err
+	}
+	if strings.Contains(out, "img.publish") {
+		return fmt.Errorf("make publish pushes the image beside the package:\n%s", out)
+	}
+	return contains(out, publishTarget, "make -n publish")
 }

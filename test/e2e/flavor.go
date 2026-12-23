@@ -90,7 +90,7 @@ func (f *Flavor) Stages() []Stage {
 	}
 	stages = append(stages, f.Extra...)
 	return append(stages,
-		Stage{Name: "build-xpkg", Needs: docker, Run: func(e *Env) error { return e.make("build") }},
+		Stage{Name: "build-xpkg", Needs: docker, Run: stageBuildXpkg},
 		Stage{Name: "install-in-kind", Needs: docker, Join: true, Run: stageInstallInKind},
 		Stage{Name: "provider-config", Needs: docker, Run: func(e *Env) error { return e.F.Live.ProviderConfig(e) }},
 		Stage{Name: "mr-ready-synced", Needs: docker, Run: stageReadySynced},

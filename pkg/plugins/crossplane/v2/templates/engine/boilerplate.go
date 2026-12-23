@@ -16,11 +16,14 @@ limitations under the License.
 
 package engine
 
-// DefaultBoilerplate returns the standard Apache 2.0 license boilerplate
-// used for all generated Crossplane provider files.
-func DefaultBoilerplate() string {
+import "github.com/cychiang/xp-provider-gen/pkg/plugins/crossplane/v2/core"
+
+// Boilerplate returns the Apache 2.0 license header of a generated file, in the
+// name of the provider's authors. It has no year, so output does not change with
+// the calendar.
+func Boilerplate(repo string) string {
 	return `/*
-Copyright 2025 The Crossplane Authors.
+Copyright The ` + core.ExtractProviderName(repo) + ` Authors.
 
 Licensed under the Apache License, Version 2.0 (the "License");
 you may not use this file except in compliance with the License.

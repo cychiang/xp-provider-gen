@@ -52,17 +52,19 @@ CRDDIFF_VERSION = v0.12.1
 # ====================================================================================
 # Setup Images
 
-REGISTRY_ORGS ?= ghcr.io/crossplane-contrib
+# Empty: the image ships inside the package, see Setup XPKG.
+REGISTRY_ORGS ?=
 IMAGES = $(PROJECT_NAME)
 -include build/makelib/imagelight.mk
 
 # ====================================================================================
 # Setup XPKG
 
-XPKG_REG_ORGS ?= ghcr.io/crossplane-contrib
-# NOTE(hasheddan): skip promoting on xpkg.crossplane.io as channel tags are
-# inferred.
-XPKG_REG_ORGS_NO_PROMOTE ?= ghcr.io/crossplane-contrib
+# A provider publishes one artifact, the package, which contains the controller
+# image. It goes to the GitHub account that owns PROJECT_REPO. To publish
+# elsewhere, set XPKG_REG_ORGS in the Makefile, above the include.
+XPKG_REG_ORGS ?= ghcr.io/$(shell echo '$(word 2,$(subst /, ,$(PROJECT_REPO)))' | tr '[:upper:]' '[:lower:]')
+XPKG_REG_ORGS_NO_PROMOTE ?= $(XPKG_REG_ORGS)
 XPKGS = $(PROJECT_NAME)
 -include build/makelib/xpkg.mk
 

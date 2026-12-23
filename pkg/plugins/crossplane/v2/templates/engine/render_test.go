@@ -333,7 +333,7 @@ func TestRenderUpjetGeneratorsWithoutResources(t *testing.T) {
 	cfg := newTestConfig(t)
 	scaffold := machinery.NewScaffold(machinery.Filesystem{FS: mem},
 		machinery.WithConfig(cfg),
-		machinery.WithBoilerplate(DefaultBoilerplate()),
+		machinery.WithBoilerplate(Boilerplate(cfg.GetRepository())),
 	)
 	if err := scaffold.Execute(upjetCoreGenerators(cfg, nil)...); err != nil {
 		t.Fatalf("rendering upjet generators without resources: %v", err)

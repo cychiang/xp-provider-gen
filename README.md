@@ -117,5 +117,6 @@ Coding agents can read the [xp-provider-gen skill](.agents/skills/xp-provider-ge
 The project is pre-1.0. A minor release can break flags, commands, or the generated layout. Its
 release notes say what to change.
 
-To report a bug or send a change, read [CONTRIBUTING.md](CONTRIBUTING.md). Report vulnerabilities
+To report a bug or send a change, read [CONTRIBUTING.md](CONTRIBUTING.md) and the
+[code of conduct](CODE_OF_CONDUCT.md). Report vulnerabilities
 privately, as [SECURITY.md](SECURITY.md) describes. The license is [Apache 2.0](LICENSE).

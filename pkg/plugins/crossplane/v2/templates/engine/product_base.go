@@ -73,7 +73,7 @@ func (t *BaseTemplateProduct) Configure(cfg config.Config) error {
 	t.GolangciLintVersion = versions.GolangciLintVersion
 	t.CrossplaneVersion = versions.CrossplaneVersion()
 
-	t.BoilerplateMixin = machinery.BoilerplateMixin{Boilerplate: DefaultBoilerplate()}
+	t.BoilerplateMixin = machinery.BoilerplateMixin{Boilerplate: Boilerplate(t.Repo)}
 
 	return nil
 }
