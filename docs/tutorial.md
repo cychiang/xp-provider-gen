@@ -1,26 +1,19 @@
-# Tutorial: build a provider and run it locally
+# Build a provider and run it locally
 
-Build **provider-local**, a small but complete Crossplane provider, in about thirty
-minutes — scaffold it, implement real reconcile logic, run it against a local
-[kind](https://kind.sigs.k8s.io/) cluster, and take a generator upgrade at the end.
-Every command and code block in this page has been run exactly as shown.
+You will build **provider-local**, a small Crossplane provider, in about thirty minutes. It manages
+`Bucket` resources and stores each one as a ConfigMap in your local cluster, so you need no cloud
+account.
 
-The provider you build manages `Bucket` resources whose external system is the
-cluster itself: each Bucket materializes as a **ConfigMap**. That keeps the whole
-tutorial local — no cloud account, no credentials — while exercising every seam a
-real provider uses. When you build against a real API later, only the contents of
-the seam files change; the shape stays identical.
+```mermaid
+flowchart LR
+    B["Bucket<br/>that you apply"] --> P["provider-local<br/>that you write"] --> C["ConfigMap<br/>in the cluster"]
+```
 
-For the reference companion to this walkthrough — what each seam is for, the names
-you must not rename, the full `update` contract — see the
-[provider guide](provider-guide.md).
+You need these tools:
 
-## Prerequisites
-
-- Go (the version in this repo's `go.mod`)
-- [kind](https://kind.sigs.k8s.io/) and `kubectl` (Docker running, for kind)
-- `xp-provider-gen` on your `PATH`. Build it from this repo with `make build`, then run
-  `export PATH="$PWD/bin:$PATH"` in the repo root.
+- Go 1.21 or later
+- Docker, [kind](https://kind.sigs.k8s.io/), and `kubectl`
+- `xp-provider-gen` on your `PATH`, [installed](../README.md#install) or built with `make build`
 
 ## 1. Scaffold
 
@@ -30,19 +23,15 @@ xp-provider-gen init --domain=example.com --repo=github.com/example/provider-loc
 xp-provider-gen create api --group=storage --version=v1alpha1 --kind=Bucket
 ```
 
-You now have a buildable provider with a single `Initial commit`. The files you
-will touch — and the only ones you need to — are:
+You now have a provider that builds, with one commit. You will edit five files:
 
-| File | You'll make it |
+| File | What you will do |
 |---|---|
-| `apis/storage/v1alpha1/bucket_types.go` | define what a Bucket is |
-| `apis/v1alpha1/types.go` | give the ProviderConfig a `namespace` setting |
-| `internal/provider/client.go` | build the provider's client |
-| `internal/controller/bucket/external.go` | implement observe/create/update/delete |
-
-Everything else — the connector, credential handling, controller wiring,
-`main.go` — is generated and refreshed by `update`. The generated
-`docs/ownership.md` in your project lists exactly which file is which.
+| `apis/storage/v1alpha1/bucket_types.go` | Define a Bucket |
+| `apis/v1alpha1/types.go` | Add a `namespace` setting |
+| `internal/provider/client.go` | Build the client |
+| `internal/controller/bucket/external.go` | Write the logic |
+| `internal/controller/bucket/external_test.go` | Test the logic |
 
 ## 2. Define your API
 
@@ -65,7 +54,7 @@ type BucketObservation struct {
 }
 ```
 
-Then regenerate the CRDs and deepcopy code:
+Generate the CRDs and deepcopy code:
 
 ```bash
 make generate
@@ -73,8 +62,8 @@ make generate
 
 ## 3. Extend the ProviderConfig
 
-Provider-wide settings live on the ProviderConfig, and its spec is yours. Add a
-field to `ProviderConfigSpec` in `apis/v1alpha1/types.go`:
+Settings for the whole provider are in the ProviderConfig. Add `Namespace` to
+`ProviderConfigSpec` in `apis/v1alpha1/types.go`:
 
 ```go
 type ProviderConfigSpec struct {
@@ -88,14 +77,12 @@ type ProviderConfigSpec struct {
 }
 ```
 
-Run `make generate` again. The connector passes the whole spec through, so the
-field arrives in your client with no further plumbing.
+Run `make generate` again. Your client can now read `cfg.Spec.Namespace`.
 
 ## 4. Build your client
 
-`internal/provider/client.go` turns a resolved ProviderConfig into whatever your
-API needs. For provider-local that is the cluster client the connector already
-injects (`cfg.Kube`) plus your new namespace field:
+Replace the code in `internal/provider/client.go`, below the license header. `cfg.Kube` is a client
+for the cluster that the provider runs in:
 
 ```go
 package provider
@@ -114,9 +101,7 @@ type Client struct {
 }
 
 // NewClient builds the provider's client from the resolved ProviderConfig.
-// This provider manages resources inside the cluster itself, so it uses the
-// manager's own client (cfg.Kube) and no external credentials — the
-// ProviderConfig's credentials source is "None".
+// It needs no credentials, because the cluster itself is the external system.
 func NewClient(_ context.Context, cfg ClientConfig) (*Client, error) {
 	ns := cfg.Spec.Namespace
 	if ns == "" {
@@ -126,16 +111,12 @@ func NewClient(_ context.Context, cfg ClientConfig) (*Client, error) {
 }
 ```
 
-A real provider would parse `cfg.Credentials` here and build an SDK client — see
-the [provider guide](provider-guide.md#the-api-client) for that variant. Keep the
-names `Client` and `NewClient`: generated code calls them.
+Keep the names `Client` and `NewClient`, because generated code calls them. A real provider also
+[parses its credentials](provider-guide.md#the-api-client) here.
 
 ## 5. Implement the external client
 
-`internal/controller/bucket/external.go` is where your business logic lives. By the
-time any method runs, the connector has resolved the ProviderConfig and handed you
-a ready `*provider.Client`. Replace the scaffolded methods (keep the license
-header, and keep `Disconnect` as generated):
+Replace the code in `internal/controller/bucket/external.go`, below the license header:
 
 ```go
 package bucket
@@ -267,14 +248,14 @@ func (e *External) Disconnect(_ context.Context) error {
 }
 ```
 
-The pattern to notice: `Observe` decides everything. It reports whether the external
-resource exists and whether it matches the spec; the managed-resource reconciler
-then calls `Create`, `Update`, or `Delete` for you. You never call them yourself.
+`Observe` decides what happens. It says whether the ConfigMap exists and matches the spec. The
+reconciler then calls `Create`, `Update`, or `Delete`. The
+[provider guide](provider-guide.md#the-external-client) has a diagram.
 
 ## 6. Unit-test it
 
-Your logic takes a `*provider.Client`, so tests inject a fake cluster client —
-no cluster needed. Create `internal/controller/bucket/external_test.go`:
+`create api` wrote a test for the example logic that you replaced. Replace the code in
+`internal/controller/bucket/external_test.go` with a test for your logic. It uses a fake cluster:
 
 ```go
 package bucket
@@ -342,7 +323,7 @@ func TestBucketLifecycle(t *testing.T) {
 }
 ```
 
-Verify everything before running it for real:
+Run the tests, then every check:
 
 ```bash
 go test ./...
@@ -351,17 +332,14 @@ make reviewable
 
 ## 7. Run it on kind
 
-The generated Makefile has a target that creates a kind cluster, installs your
-CRDs, and runs the controller locally (Ctrl-C to stop, and it needs a terminal of
-its own):
+This command creates a kind cluster, installs your CRDs, and runs the controller. It keeps running,
+so use a terminal of its own:
 
 ```bash
 make dev
 ```
 
-Wait for `Starting workers ... controllerKind: Bucket` in the log. In a second
-terminal, point a ProviderConfig at your namespace — no Secret, because
-credentials come from your kubeconfig via the manager (`source: None`). Replace
+Wait for a log line with `Starting workers` and `Bucket`. In a second terminal, replace
 `examples/provider/config.yaml` with:
 
 ```yaml
@@ -376,7 +354,7 @@ spec:
   namespace: default
 ```
 
-and `examples/storage/bucket.yaml` (created by `create api` in step 1) with:
+Replace `examples/storage/bucket.yaml` with:
 
 ```yaml
 apiVersion: storage.example.com/v1alpha1
@@ -394,7 +372,7 @@ spec:
     kind: ProviderConfig
 ```
 
-Apply both and watch your provider work:
+Apply both files:
 
 ```bash
 kubectl apply -f examples/provider/config.yaml
@@ -407,6 +385,8 @@ NAME   READY   SYNCED   EXTERNAL-NAME   AGE
 demo   True    True     demo            8s
 ```
 
+The ConfigMap exists too:
+
 ```bash
 kubectl get configmap demo -o jsonpath='{.data}'
 ```
@@ -415,9 +395,8 @@ kubectl get configmap demo -o jsonpath='{.data}'
 {"owner":"team-a","tier":"standard"}
 ```
 
-Change `owner: team-a` to `owner: team-b` in the Bucket manifest, re-apply, and the
-ConfigMap follows; `kubectl get bucket demo -o jsonpath='{.status.atProvider.keys}'`
-shows your observation field (`2`). Delete the Bucket and the ConfigMap goes with it:
+Change `owner: team-a` to `owner: team-b` in the Bucket file and apply it again. The ConfigMap
+changes too. Then delete the Bucket, and the ConfigMap goes with it:
 
 ```bash
 kubectl delete -f examples/storage/bucket.yaml
@@ -425,8 +404,7 @@ kubectl get configmap demo
 # Error from server (NotFound): configmaps "demo" not found
 ```
 
-That is the full managed-resource lifecycle, reconciled by code you wrote in two
-files. Tear the cluster down when you're done:
+Press Ctrl-C in the first terminal, then delete the cluster:
 
 ```bash
 make dev-clean
@@ -434,9 +412,8 @@ make dev-clean
 
 ## 8. Take an upgrade
 
-When a new `xp-provider-gen` ships, refreshing the generated core is one command, and it
-cannot touch the files you edited in this tutorial. `update` refuses a tree with uncommitted
-changes, so commit your work first:
+When a new `xp-provider-gen` is released, one command updates the generated files. It needs a clean
+tree, so commit your work first:
 
 ```bash
 git add -A && git commit -m "feat: implement Bucket"
@@ -446,20 +423,21 @@ make reviewable
 git add -A && git commit -m "chore: update provider core"
 ```
 
-When the generator you built is the one that scaffolded the provider, `git diff` is empty
-and there is nothing to commit. After a release with template changes, the diff holds them.
-
-The [provider guide](provider-guide.md#5-upgrading) covers what to expect in that diff.
+With the same generator that you started with, `git diff` is empty and there is nothing to commit.
+After a new release, it shows the changed files. [Upgrading](provider-guide.md#5-upgrading) says
+what to expect.
 
 ## Where to go next
 
-- Run your provider's own test suites — `make e2e` (uptest lifecycle + chainsaw
-  behavior, from the packaged provider), `make test-integration`, or
-  `make test-behavior` — and scaffold new behavior tests with
-  `xp-provider-gen create-test`. See
-  [Testing your provider](provider-guide.md#4-testing-your-provider).
-- Add a CLI flag or tune controller options in `internal/provider/options.go` —
-  see [CLI flags](provider-guide.md#cli-flags).
-- Point `NewClient` at a real API: parse `cfg.Credentials`, keep the same shape.
-- Read `docs/ownership.md` and `AGENTS.md` inside your generated provider — the
-  always-accurate map of which files are yours.
+- Run `make e2e` to test the packaged provider. First edit
+  `test/behavior/bucket-pause/chainsaw-test.yaml`, which still uses the example fields:
+
+  | Replace | In `spec.forProvider` | In `status.atProvider` |
+  |---|---|---|
+  | `configurableField: before-pause` | `data: {a: "1"}` | `keys: 1` |
+  | `configurableField: changed-while-paused` | `data: {a: "1", b: "2"}` | `keys: 2` |
+
+- Add tests with `create-test`, as
+  [Testing your provider](provider-guide.md#4-testing-your-provider) describes.
+- Add a [command-line flag](provider-guide.md#cli-flags).
+- Read `docs/ownership.md` in your provider to see which files are yours.
