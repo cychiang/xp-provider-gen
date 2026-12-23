@@ -32,11 +32,6 @@ flowchart TD
 
 ## Install
 
-<<<<<<< HEAD
-=======
-Install with Go 1.26.12 or later:
-
->>>>>>> feat/crossplane-2.5-runtime
 ```bash
 go install github.com/cychiang/xp-provider-gen/cmd/xp-provider-gen@latest
 xp-provider-gen version
