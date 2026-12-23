@@ -522,8 +522,13 @@ func TestRunUpdateDoesNotAddATestTheProjectLacks(t *testing.T) {
 	}
 	fx.commit(t)
 
-	if err := runUpdate(t.Context(), fx.fs, updateOptions{}); err != nil {
-		t.Fatalf("runUpdate: %v", err)
+	out := captureStdout(t, func() {
+		if err := runUpdate(t.Context(), fx.fs, updateOptions{}); err != nil {
+			t.Fatalf("runUpdate: %v", err)
+		}
+	})
+	if !strings.Contains(out, "Not seeded") || !strings.Contains(out, testFile) {
+		t.Errorf("update does not report that it left out %s:\n%s", testFile, out)
 	}
 	for rel, want := range map[string]bool{testFile: false, seam: true} {
 		if got, err := afero.Exists(fx.fs, rel); err != nil || got != want {
