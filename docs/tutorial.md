@@ -11,7 +11,7 @@ flowchart LR
 
 You need these tools:
 
-- Go, at the version in this repository's `go.mod` or newer
+- Go 1.21 or later
 - Docker, [kind](https://kind.sigs.k8s.io/), and `kubectl`
 - `xp-provider-gen` on your `PATH`, [installed](../README.md#install) or built with `make build`
 

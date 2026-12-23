@@ -77,7 +77,7 @@ both:
 The API group of a namespaced resource has an extra `m`. For the domain `example.com`, it is
 `core.example.m.com`. Credentials come from a Secret, a file, or an environment
 variable. A namespaced `ProviderConfig` reads only a Secret in the resource's own namespace. The
-two cluster-scoped kinds can name a Secret in any namespace. `examples/providerconfig/providerconfig.yaml` has an example of each.
+two cluster-scoped kinds can name a Secret in any namespace. `examples/providerconfig/providerconfig.yaml` has a `ProviderConfig` for each scope.
 
 ## 5. Build and deploy
 
@@ -157,7 +157,8 @@ For another kind:
 1. Copy `examples-generated/namespaced/<group>/<version>/<kind>.yaml` to
    `examples/<group>/<kind>.yaml`.
 2. Replace each `${...}` value, because Terraform expressions are copied as plain text.
-3. Keep `namespace: crossplane-system` and the `providerConfigRef`.
+3. Keep `namespace: crossplane-system`, and add the `providerConfigRef` from the example above.
+   Without it, the resource looks for a `ClusterProviderConfig`, which the scaffold does not create.
 4. Add the two `uptest.upbound.io` annotations from the example above.
 
 ## 7. Bumping the Terraform provider
