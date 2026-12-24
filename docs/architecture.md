@@ -5,6 +5,7 @@ what a function does, read its package.
 
 ```mermaid
 flowchart TD
+    accDescr: A command reads PROJECT for the flavor and kinds. engine.Render combines it with pkg/templates and dependencies.yaml and renders all files in memory. core.Apply makes one decision per file. Then a pipeline runs go, make, and git.
     C["Command<br/>init, create api, update"] --> P["PROJECT<br/>flavor and kinds"]
     P --> R["engine.Render<br/>all files, in memory"]
     T["pkg/templates"] --> R
@@ -88,6 +89,7 @@ A file is tool-owned if this line is in its first 1024 bytes:
 
 ```mermaid
 flowchart TD
+    accDescr: A rendered file that is not on disk is created. If it is on disk and the file on disk has the header, it is overwritten. Without the header it is kept.
     F["Rendered file"] --> E{"On disk?"}
     E -->|No| S["Create it"]
     E -->|Yes| H{"Header on the<br/>file on disk?"}
@@ -114,6 +116,7 @@ flowchart TD
 
 ```mermaid
 flowchart TD
+    accDescr: update checks the PROJECT layout, the clean tree, the flavor, and the generator version. It renders everything in memory, applies it, removes orphans, raises the go directive and bumps dependencies, runs generate, tidy, and reviewable, and stamps the version into PROJECT.
     P["Check PROJECT layout,<br/>clean tree, flavor,<br/>generator version"] --> R["Render everything<br/>in memory"]
     R --> A["Apply"]
     A --> O["Remove orphans"]

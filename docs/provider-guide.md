@@ -1,11 +1,12 @@
-# Build and upgrade a native provider
+# Native provider reference
 
-This guide is for a **native** provider, where you design the API and write the reconcile logic.
-To wrap a Terraform provider, read the [upjet guide](upjet-provider.md). To learn by building
-one, follow the [tutorial](tutorial.md).
+This page describes the parts of a **native** provider that you edit. To learn by building one,
+follow the [tutorial](tutorial.md) first. To wrap a Terraform provider, read the
+[upjet guide](upjet-provider.md).
 
 ```mermaid
 flowchart TD
+    accDescr: When a managed resource changes, the reconciler in wiring.go runs. connector.go reads the ProviderConfig and credentials and calls NewClient in client.go. The result goes to external.go, where Observe, Create, Update, and Delete call your API. You own client.go and external.go.
     R["Managed resource<br/>changes"] --> W["wiring.go<br/>reconciler"]
     W --> C["connector.go<br/>reads ProviderConfig<br/>and credentials"]
     C --> P["client.go<br/>NewClient"]
@@ -24,15 +25,17 @@ xp-provider-gen init --domain=example.com --repo=github.com/you/provider-acme
 xp-provider-gen create api --group=compute --version=v1alpha1 --kind=Instance
 ```
 
-`--domain` and `--repo` are required. `init` creates the project, adds the `crossplane/build` submodule, generates code, runs
-`make reviewable`, and commits. `create api` adds a kind. Both leave a clean working tree.
+`--domain` and `--repo` are required. `init` creates the project, adds the `crossplane/build`
+submodule, generates code, runs `make reviewable`, and commits. `create api` adds a kind. Both leave
+a clean working tree.
 
 ### Commits while you scaffold
 
 ```mermaid
-flowchart LR
-    A["init<br/>Initial commit"] --> B["create api<br/>amends it"]
-    B --> C["Your first<br/>commit"] --> D["create api<br/>adds a commit"]
+flowchart TD
+    accDescr: init makes the initial commit, and create api amends it. After your first own commit, create api adds a new commit.
+    A["init<br/>makes the initial commit"] --> B["create api<br/>amends it"]
+    B --> C["Your first commit"] --> D["create api<br/>adds a commit"]
 ```
 
 - Make your own first commit before you push. Otherwise the next `create api` amends a commit
@@ -100,6 +103,7 @@ decides the next call:
 
 ```mermaid
 flowchart TD
+    accDescr: Observe runs first. If the resource is being deleted, Delete runs while the external resource exists, and then the finalizer is removed. If it is not being deleted, Create runs when the resource does not exist, Update runs when it is not up to date, and otherwise the controller waits for the next poll.
     O["Observe"] --> D{"Resource is<br/>being deleted?"}
     D -->|Yes| Y{"ResourceExists?"}
     Y -->|Yes| X["Delete"]
@@ -144,12 +148,8 @@ type ProviderConfigSpec struct {
 
 ### Where credentials come from
 
-The credentials source is `Secret`, `None`, or `InjectedIdentity`. A `secretRef` names a Secret
-in the ProviderConfig's own namespace, so one tenant's config cannot read another tenant's
-Secret.
-
-For workload identity, use `None`. `cfg.Credentials` is then empty, and you build the client
-from the pod's identity. `cfg.Kube` is a cluster client for any other lookup.
+[Connect credentials](connect-credentials.md) has a complete example. `cfg.Kube` is a cluster client
+for any other lookup.
 
 ### CLI flags
 
@@ -200,94 +200,15 @@ Generated code calls these six names. You can change anything else in their file
 
 ## 4. Testing your provider
 
-`create api` seeds three tests for each kind. All three are yours to edit.
-
-| Seeded file | What it checks |
-|---|---|
-| `internal/controller/<kind>/external_test.go` | What `Observe` reports for each state, and that `Create` and `Update` leave the resource up to date |
-| `examples/<group>/<kind>.yaml` | [uptest](https://github.com/crossplane/uptest) creates the resource, waits for `Ready` and `Synced`, then deletes it |
-| `test/behavior/<kind>-pause/` | [chainsaw](https://kyverno.github.io/chainsaw/) checks that `crossplane.io/paused` stops reconciliation |
-
-The unit test matches the example logic in `external.go`, so change the two together.
-`create-test` adds more chainsaw tests.
-
-| Command | What it runs | Cluster |
-|---|---|---|
-| `make test` | Unit tests | None |
-| `make test-integration` | Your controller from source | `<provider>-integration`, removed after the run |
-| `make test-behavior` | The chainsaw tests | Your current `kubectl` context |
-| `make e2e` | The built package, uptest, and chainsaw | `<provider>-e2e`, kept until `make e2e-clean` |
-| `make dev` | Your controller from source, for you to try | `<provider>-dev`, kept until `make dev-clean` |
-
-`make e2e` and `make dev` switch your current `kubectl` context.
+[Test your provider](testing-your-provider.md) lists the commands and the seeded tests.
 
 ## 5. Upgrading
 
-Install the new generator, then run:
-
-```bash
-git status                 # must be clean
-xp-provider-gen update
-git diff                   # review
-make reviewable
-git add -A && git commit -m "chore: update provider core"
-```
-
-```mermaid
-flowchart TD
-    S["update"] --> C{"Clean tree, valid PROJECT,<br/>generator not older?"}
-    C -->|No| R["Refuses and<br/>says why"]
-    C -->|Yes| F["Rewrites generated files<br/>Removes retired ones"]
-    F --> G["Bumps go.mod"]
-    G --> V["Runs make generate<br/>and make reviewable"]
-    V -->|Pass| D["Leaves the diff<br/>uncommitted"]
-    V -->|Fail| E["Prints the commands<br/>that undo it"]
-```
-
-**Expect these in the diff:** files with the generated header, `go.mod` and `go.sum`,
-`zz_generated.*`, CRDs, and `PROJECT`. A new release can also add a file that you did not have.
-`update` does not
-add a Go test that you lack, because a seeded test would not match your logic. It prints the name.
-
-**Report a bug if you see these:** changes to `external.go`, `client.go`, `options.go`, a
-`*_types.go` file, `AGENTS.md`, or your `Makefile`.
-
-| Situation | What to do |
-|---|---|
-| You want a list of files, not counts | Run `update --verbose`. |
-| `create api` refuses after you upgrade the generator | Run `update` first. |
-| `update` says the generator is older | Install the newer one. To downgrade, set `version:` under `crossplane.go.kubebuilder.io` in `PROJECT` to the older version, and commit. |
-| `update` prints a line about the `build` submodule | Run the commands it prints if you want that commit. `update` never moves the submodule. |
-| Your `go` directive is higher than the generator's | Nothing. `update` keeps the higher one. |
-| Your provider is from v0.4.2 or older, and you ran `init` without `--repo` | `PROJECT_REPO` in your `Makefile` names `github.com/crossplane-contrib`. Change it to your own repository before you run `make publish`. `update` does not need `--repo`. |
-| `go.mod` moves to Go 1.27 | `make` downloads that Go for you. If your CI installs Go itself, raise the version there. |
-| Generated files now name your authors and publishing goes to another registry | This happens once, on a provider from v0.4.2 or older. Your own files keep their copyright line. See [Publishing](#6-publishing). |
-| A generated file lost its header | Delete it, commit, and run `update`, which creates it again. |
-
-**Never paste the generated header into your own file**, not even in a comment. The header is
-`// Code generated by xp-provider-gen. DO NOT EDIT.`. `update` finds
-generated files by that line, so it would overwrite or delete yours.
+[Upgrade to a new generator version](upgrading.md) has the steps and what to expect in the diff.
 
 ## 6. Publishing
 
-```bash
-git checkout main          # with everything committed
-make build.all
-make publish
-```
-
-`make publish` pushes the package to `ghcr.io/<owner>/<provider>`. The package contains the controller
-image, so nothing else is pushed. The owner comes from `PROJECT_REPO` in your `Makefile`. If the
-repository moves to another account, change `PROJECT_REPO`, and the registry follows. Your Go module path can stay as it is.
-
-- Log in first, with a token that can write packages: `docker login ghcr.io`.
-- If the repository is not on GitHub, or to use another registry, set `XPKG_REG_ORGS` in your `Makefile`, above the `include`.
-- To tag a published version with a channel, run `make promote CHANNEL=stable VERSION=<version>`.
-- `make publish` pushes nothing from a branch other than `main`, `master`, or `release-*`. In a CI job
-  without a branch checked out, set `BRANCH_NAME=main`.
-
-New files name your provider's authors in the copyright line. To change it for code that
-`make generate` writes, edit `hack/boilerplate.go.txt`, which is yours.
+[Publish the package](publishing.md) covers the build, the registry, and the install.
 
 ## Find out more
 

@@ -19,6 +19,7 @@ on:
       - 'docs/**'
       - '**/*.md'
       - 'LICENSE'
+      - 'site/**'
 
 jobs:
   e2e-upjet:

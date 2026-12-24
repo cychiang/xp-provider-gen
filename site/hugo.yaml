@@ -1,0 +1,65 @@
+baseURL: https://cychiang.github.io/xp-provider-gen/
+title: xp-provider-gen
+locale: en-US
+enableRobotsTXT: true
+disableKinds: [taxonomy, term, rss]
+
+module:
+  hugoVersion:
+    extended: true
+    min: 0.160.1
+  imports:
+    - path: github.com/docsy/docsy/theme
+  mounts:
+    - { source: content, target: content }
+    - { source: layouts, target: layouts }
+    - { source: data, target: data }
+    - { source: assets, target: assets }
+    - { source: static, target: static }
+    # The guides. content/docs/_content.gotmpl turns them into pages.
+    - { source: ../docs, target: assets/guides }
+    # Served from this site, so that a page never calls another host.
+    - { source: node_modules/lunr/lunr.min.js, target: assets/js/lunr.min.js }
+    - { source: node_modules/mermaid/dist/mermaid.esm.min.mjs, target: static/js/mermaid/mermaid.esm.min.mjs }
+    - { source: node_modules/mermaid/dist/chunks/mermaid.esm.min, target: static/js/mermaid/chunks/mermaid.esm.min, files: ["*.mjs"] }
+    - { source: node_modules/@fontsource-variable/atkinson-hyperlegible-next/files, target: static/fonts, files: ["*-latin-wght-*.woff2"] }
+    - { source: node_modules/@fontsource-variable/atkinson-hyperlegible-mono/files, target: static/fonts, files: ["*-latin-wght-normal.woff2"] }
+
+markup:
+  goldmark:
+    renderer:
+      unsafe: true
+    extensions:
+      typographer:
+        disable: true
+  highlight:
+    noClasses: false
+  tableOfContents:
+    startLevel: 2
+    endLevel: 3
+
+outputs:
+  home: [HTML]
+  section: [HTML]
+
+params:
+  description: Create a Crossplane provider and keep it up to date. You write the part that is specific to your API.
+  github_repo: https://github.com/cychiang/xp-provider-gen
+  copyright: The xp-provider-gen authors
+  offlineSearch: true
+  ui:
+    showLightDarkModeMenu: true
+    sidebar_menu_foldable: false
+    ul_show: 3
+    navbar_logo: false
+  links:
+    developer:
+      - name: GitHub
+        url: https://github.com/cychiang/xp-provider-gen
+        icon: fab fa-github
+
+menu:
+  main:
+    - { name: Docs, pageRef: /docs, weight: 10 }
+    - { name: Contribute, pageRef: /docs/contribute, weight: 20 }
+    - { name: GitHub, url: "https://github.com/cychiang/xp-provider-gen", weight: 30 }

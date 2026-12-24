@@ -6,6 +6,7 @@ account.
 
 ```mermaid
 flowchart LR
+    accDescr: You apply a Bucket. The provider-local provider that you write turns it into a ConfigMap in the cluster.
     B["Bucket<br/>that you apply"] --> P["provider-local<br/>that you write"] --> C["ConfigMap<br/>in the cluster"]
 ```
 
@@ -13,7 +14,7 @@ You need these tools:
 
 - Go 1.21 or later
 - Docker, [kind](https://kind.sigs.k8s.io/), and `kubectl`
-- `xp-provider-gen` on your `PATH`, [installed](../README.md#install) or built with `make build`
+- `xp-provider-gen` on your `PATH`, [installed](getting-started.md#install) or built with `make build`
 
 ## 1. Scaffold
 
@@ -112,7 +113,7 @@ func NewClient(_ context.Context, cfg ClientConfig) (*Client, error) {
 ```
 
 Keep the names `Client` and `NewClient`, because generated code calls them. A real provider also
-[parses its credentials](provider-guide.md#the-api-client) here.
+[reads its credentials](connect-credentials.md) here.
 
 ## 5. Implement the external client
 
@@ -424,20 +425,13 @@ git add -A && git commit -m "chore: update provider core"
 ```
 
 With the same generator that you started with, `git diff` is empty and there is nothing to commit.
-After a new release, it shows the changed files. [Upgrading](provider-guide.md#5-upgrading) says
+After a new release, it shows the changed files. [Upgrading](upgrading.md) says
 what to expect.
 
 ## Where to go next
 
-- Run `make e2e` to test the packaged provider. First edit
-  `test/behavior/bucket-pause/chainsaw-test.yaml`, which still uses the example fields:
-
-  | Replace | In `spec.forProvider` | In `status.atProvider` |
-  |---|---|---|
-  | `configurableField: before-pause` | `data: {a: "1"}` | `keys: 1` |
-  | `configurableField: changed-while-paused` | `data: {a: "1", b: "2"}` | `keys: 2` |
-
-- Add tests with `create-test`, as
-  [Testing your provider](provider-guide.md#4-testing-your-provider) describes.
-- Add a [command-line flag](provider-guide.md#cli-flags).
-- Read `docs/ownership.md` in your provider to see which files are yours.
+- [Add another resource](add-a-resource.md) to this provider.
+- [Connect credentials](connect-credentials.md), so that it can manage another cluster.
+- [Test your provider](testing-your-provider.md) as a package with `make e2e`.
+- [Publish the package](publishing.md).
+- Look up flags, options, and memory settings in the [native reference](provider-guide.md).

@@ -5,6 +5,7 @@ there. You register nothing.
 
 ```mermaid
 flowchart TD
+    accDescr: Create the .tmpl file. Add the generated header if update should rewrite the file, and leave it out if not. Add its owner to ownership_test.go, run make test, compare old and new scaffolds, and run make reviewable.
     A["Create<br/>&lt;path&gt;.tmpl"] --> B{"Should update<br/>rewrite it?"}
     B -->|Yes| C["Add the<br/>generated header"]
     B -->|No| D["Leave the<br/>header out"]
@@ -63,9 +64,23 @@ make reviewable
 make e2e-native        # or make e2e-upjet
 ```
 
-A template can look right and render wrong, so compare what the old and new binaries produce. The
-[skill](../.agents/skills/xp-provider-gen/SKILL.md#b-develop-xp-provider-gen-itself) has the
-commands.
+A template can look right and render wrong, so compare what the old and new binaries produce. Do it
+for each flavor that you changed:
+
+```bash
+git worktree add /tmp/xpgen-old origin/main
+(cd /tmp/xpgen-old && go build -o /tmp/old-gen ./cmd/xp-provider-gen)
+go build -o /tmp/new-gen ./cmd/xp-provider-gen
+
+for v in old new; do
+  mkdir -p /tmp/$v/provider-demo && cd /tmp/$v/provider-demo
+  /tmp/$v-gen init --domain=example.com --repo=github.com/example/provider-demo
+  /tmp/$v-gen create api --group=storage --version=v1alpha1 --kind=Bucket
+done
+diff -r -x .git -x build -x .work -x .cache -x _output /tmp/old/provider-demo /tmp/new/provider-demo
+```
+
+Only your change, and the version in `PROJECT`, may differ.
 
 ## Template variables
 

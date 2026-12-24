@@ -8,6 +8,8 @@
 date. You write the code that talks to your API. The generator writes the rest, and the same
 commands give the same files every time.
 
+**Read the guides at [cychiang.github.io/xp-provider-gen](https://cychiang.github.io/xp-provider-gen/).**
+
 ```mermaid
 flowchart LR
     I["init"] --> A["create api"] --> L["You write<br/>your logic"] --> T["make e2e"]
@@ -28,7 +30,7 @@ flowchart TD
 |---|---|---|
 | Types and controllers come from | Go types and logic that you write | The Terraform provider's schema |
 | You write | `external.go`, `client.go`, `*_types.go` | `config/<kind>/config.go`, `clients.go` |
-| Guide | [Tutorial](docs/tutorial.md), then the [provider guide](docs/provider-guide.md) | [Upjet guide](docs/upjet-provider.md) |
+| Guide | [Tutorial](docs/tutorial.md), then the [reference](docs/provider-guide.md) | [Upjet guide](docs/upjet-provider.md) |
 
 ## Install
 
@@ -111,6 +113,14 @@ and [amends the first commit](docs/provider-guide.md#commits-while-you-scaffold)
 your own.
 
 Coding agents can read the [xp-provider-gen skill](.agents/skills/xp-provider-gen/SKILL.md).
+
+## Guides
+
+- **Start:** [Get started](docs/getting-started.md), [How it works](docs/how-it-works.md)
+- **Build a provider:** [native](docs/tutorial.md), [upjet](docs/upjet-provider.md)
+- **Work on it:** [add a resource](docs/add-a-resource.md),
+  [connect credentials](docs/connect-credentials.md), [test](docs/testing-your-provider.md),
+  [publish](docs/publishing.md), [upgrade](docs/upgrading.md)
 
 ## Project status
 

@@ -1,10 +1,11 @@
 # Test the generator
 
 ```mermaid
-flowchart LR
+flowchart TD
+    accDescr: Four levels in order: make test for the generator's code, make reviewable for what CI checks, make e2e-native and make e2e-upjet for a real provider on kind, and --from=latest for an upgrade from the last release.
     U["make test<br/>the generator's code"] --> R["make reviewable<br/>what CI checks"]
     R --> E["make e2e-native<br/>make e2e-upjet<br/>a real provider on kind"]
-    E --> F["--from=latest<br/>upgrade from the<br/>last release"]
+    E --> F["--from=latest<br/>upgrade from the last release"]
 ```
 
 | You changed | Run |
@@ -35,6 +36,7 @@ make e2e-native E2E_ARGS=--report=report.json    # also write the result as JSON
 
 ```mermaid
 flowchart TD
+    accDescr: The stages run in this order: init, create-api, and generate, then repeat-scaffold, user-logic, stock-e2e, then update, orphan, create-test, and publish-plan, then build and install on kind, and last create, change, and delete a resource.
     A["init, create-api,<br/>generate"] --> B["repeat-scaffold<br/>same commands,<br/>same files"]
     B --> C["user-logic<br/>add a working API"]
     C --> K["stock-e2e<br/>the untouched scaffold's<br/>own make e2e"]

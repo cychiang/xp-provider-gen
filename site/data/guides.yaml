@@ -1,0 +1,30 @@
+# The menu. Each page is a file in docs/, and its title is the file's first heading.
+- path: get-started
+  title: Get started
+  pages:
+    - { file: getting-started, text: Install the generator and create your first provider. }
+    - { file: how-it-works, text: "What each command creates, which files are yours, and how a provider reconciles." }
+- path: native
+  title: Build a native provider
+  pages:
+    - { file: tutorial, text: "From an empty directory to a provider that manages real resources on a local cluster." }
+    - { file: provider-guide, text: "Look up what you can edit: the external client, flags, options, and memory settings." }
+- path: upjet
+  title: Build an upjet provider
+  pages:
+    - { file: upjet-provider, text: "From a Terraform provider to a deployed Crossplane provider, with a worked example." }
+- path: tasks
+  title: Everyday tasks
+  pages:
+    - { file: add-a-resource, text: Give an existing provider another kind. }
+    - { file: connect-credentials, text: "Read a Secret and build your API client from it, with complete examples." }
+    - { file: testing-your-provider, text: "Unit tests, uptest, and chainsaw, from the fastest to the most real." }
+    - { file: publishing, text: "Build the package for each platform, push it, and install it in Crossplane." }
+    - { file: upgrading, text: Move a provider to a new generator version and read the diff. }
+- path: contribute
+  title: Contribute to the generator
+  pages:
+    - { file: development, text: "The tools, the commands, and the dependency manifest." }
+    - { file: architecture, text: How the generator works and the rules that a change must keep. }
+    - { file: templates, text: Add or change a file that every provider gets. }
+    - { file: testing, text: Run the unit and end-to-end tests of the generator. }

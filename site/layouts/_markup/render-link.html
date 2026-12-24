@@ -1,0 +1,21 @@
+{{- /* A guide links to other files the way github.com expects. A link to another guide becomes a page
+  of this site, and a link to any other file goes to the repository. */ -}}
+{{- $u := urls.Parse .Destination -}}
+{{- $href := .Destination -}}
+{{- if and (not $u.IsAbs) $u.Path -}}
+  {{- $href = "" -}}
+  {{- range $group := hugo.Data.guides -}}
+    {{- range $group.pages -}}
+      {{- if eq $u.Path (printf "%s.md" .file) -}}
+        {{- $href = (site.GetPage (printf "/docs/%s/%s" $group.path .file)).RelPermalink -}}
+        {{- with $u.Fragment }}{{ $href = printf "%s#%s" $href . }}{{ end -}}
+      {{- end -}}
+    {{- end -}}
+  {{- end -}}
+  {{- if and (not $href) (hasPrefix .Destination "../") -}}
+    {{- $href = printf "%s/blob/main/%s" site.Params.github_repo (strings.TrimPrefix "../" .Destination) -}}
+  {{- end -}}
+  {{- if not $href }}{{ errorf "%s: no page for the link %q; is the guide in data/guides.yaml?" .Page.Params.source .Destination }}{{ end -}}
+{{- end -}}
+<a href="{{ $href | safeURL }}"{{ with .Title }} title="{{ . }}"{{ end }}>{{ .Text }}</a>
+{{- /**/ -}}

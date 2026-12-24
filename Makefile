@@ -30,7 +30,7 @@ BINARY=xp-provider-gen
 
 GOLANGCILINT_VERSION := $(shell sed -n 's/^golangci_lint_version: *"\([^"]*\)".*/\1/p' pkg/versions/dependencies.yaml)
 
-.PHONY: help build clean test coverage fmt vet lint lint-fix lint-install gosec mod-tidy check reviewable e2e-native e2e-upjet check-go-version check-consistency
+.PHONY: help build clean test coverage fmt vet lint lint-fix lint-install gosec mod-tidy check reviewable e2e-native e2e-upjet check-go-version check-consistency site site-serve scaffold-numbers
 
 help: ## Show this help message
 	@echo "Available targets:"
@@ -46,6 +46,9 @@ help: ## Show this help message
 	@echo ""
 	@echo "Dependencies:"
 	@grep -E '^(mod-tidy|check-go-version):.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-15s %s\n", $$1, $$2}'
+	@echo ""
+	@echo "Website:"
+	@grep -E '^(site|site-serve|scaffold-numbers):.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-18s %s\n", $$1, $$2}'
 	@echo ""
 	@echo "Other:"
 	@grep -E '^(help):.*?## .*$$' $(MAKEFILE_LIST) | sort | awk 'BEGIN {FS = ":.*?## "}; {printf "  %-15s %s\n", $$1, $$2}'
@@ -115,6 +118,22 @@ check: fmt vet lint gosec test ## Run all quality checks (format, vet, lint, sec
 
 reviewable: mod-tidy check check-consistency ## Run all checks to make code reviewable
 	@echo "Code is ready for review!"
+
+HUGO = cd site && PATH="$$PWD/node_modules/.bin:$$PATH" hugo
+
+site/node_modules: site/package-lock.json
+	cd site && npm ci --no-audit --no-fund
+	@touch $@
+
+site: site/node_modules ## Build the website into site/public and check its links (Node.js, Go)
+	$(HUGO) --gc --minify --cleanDestinationDir --panicOnWarning
+	python3 hack/check-site.py
+
+site-serve: site/node_modules ## Preview the website at http://localhost:1313/xp-provider-gen/ (Node.js, Go)
+	$(HUGO) server --baseURL http://localhost:1313/xp-provider-gen/
+
+scaffold-numbers: build ## Count the files and lines of a new provider for docs/how-it-works.md and the website (network)
+	python3 hack/scaffold-numbers.py $(BUILD_DIR)/$(BINARY)
 
 lint-fix: lint-install ## Run golangci-lint with auto-fixing
 	@echo "Running golangci-lint with auto-fix..."

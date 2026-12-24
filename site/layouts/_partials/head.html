@@ -1,0 +1,20 @@
+{{/* Docsy's head without its CDN script, and without the analytics and comment hooks. */ -}}
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<script>
+  (function () {
+    const stored = localStorage.getItem('td-color-theme');
+    const dark = window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+    document.documentElement.setAttribute('data-bs-theme', stored && stored !== 'auto' ? stored : dark);
+  })();
+</script>
+<title>{{ if .IsHome }}{{ .Site.Title }}: create and maintain Crossplane providers{{ else }}{{ .Title }} | {{ .Site.Title }}{{ end }}</title>
+<meta name="description" content="{{ .Description | default .Site.Params.description }}">
+<link rel="canonical" href="{{ .Permalink }}">
+<link rel="icon" type="image/svg+xml" href="{{ "favicon.svg" | relURL }}">
+{{ partial "opengraph.html" . -}}
+{{ partialCached "head-css.html" . "head-css-cache-key" -}}
+{{ with resources.Get "js/lunr.min.js" | fingerprint -}}
+<script defer src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
+{{ end -}}

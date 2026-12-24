@@ -1,0 +1,9 @@
+{{/* Replaces Docsy's partial, which loads Mermaid from a CDN. */ -}}
+{{/* Diagrams keep their size and scroll on a narrow screen. Shrunk to fit, their text is too small.
+  The spacing makes each one fit the page at a window width of 1280 pixels. */ -}}
+{{ $flowchart := dict "useMaxWidth" false "nodeSpacing" 30 "rankSpacing" 35 "padding" 10 -}}
+{{ $sequence := dict "useMaxWidth" false "actorMargin" 25 "width" 110 "diagramMarginX" 10 -}}
+{{ $options := dict "theme" "neutral" "fontFamily" "Atkinson Hyperlegible Next, sans-serif" "flowchart" $flowchart "sequence" $sequence -}}
+<script type="application/json" data-docsy-plugin="mermaid">
+  {{- dict "url" (relURL "js/mermaid/mermaid.esm.min.mjs") "options" $options | jsonify | safeJS -}}
+</script>
