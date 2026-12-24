@@ -7,6 +7,7 @@ from the Terraform schema. If there is no good Terraform provider for your API, 
 
 ```mermaid
 flowchart TD
+    accDescr: make generate reads the Terraform provider's schema and docs and your config.go for each kind, and writes the API types, CRDs, and controllers. A controller gets credentials from your clients.go and calls the Terraform provider, which calls your API.
     S["Terraform provider<br/>schema and docs"] --> G["make generate"]
     C["config/&lt;kind&gt;/config.go"] --> G
     G --> T["API types and CRDs"]
@@ -20,7 +21,7 @@ You write the green files.
 
 ## 1. Scaffold
 
-[Install the generator](../README.md#install). You also need Docker and `kubectl`. Run `init` in a
+[Install the generator](getting-started.md#install). You also need Docker and `kubectl`. Run `init` in a
 new, empty directory, because its commit includes every file that is already there:
 
 ```bash
@@ -64,7 +65,8 @@ Run it again after each `create api` and after each change under `config/`.
 
 `internal/clients/clients.go` turns a ProviderConfig into the Terraform provider's configuration.
 The credentials Secret holds that configuration as JSON. Change `clients.go` if your provider
-expects another shape.
+expects another shape. [Connect credentials](connect-credentials.md#upjet-use-a-service-account-token)
+has a complete example.
 
 Upjet generates cluster-scoped and namespaced resources, so the project has ProviderConfigs for
 both:
@@ -77,7 +79,8 @@ both:
 The API group of a namespaced resource has an extra `m`. For the domain `example.com`, it is
 `core.example.m.com`. Credentials come from a Secret, a file, or an environment
 variable. A namespaced `ProviderConfig` reads only a Secret in the resource's own namespace. The
-two cluster-scoped kinds can name a Secret in any namespace. `examples/providerconfig/providerconfig.yaml` has a `ProviderConfig` for each scope.
+two cluster-scoped kinds can name a Secret in any namespace.
+`examples/providerconfig/providerconfig.yaml` has a `ProviderConfig` for each scope.
 
 ## 5. Build and deploy
 
@@ -175,6 +178,7 @@ change only the Terraform provider, edit `TERRAFORM_PROVIDER_VERSION` and
 
 ```mermaid
 flowchart TD
+    accDescr: After a new Terraform provider version, run make generate. If the schema of a resource did not change, there is no diff. If it changed, review the new types and CRDs. If the resource was removed, the build fails with undefined: Kind, so delete its config folder and its zz_resources.go entries and generate again.
     B["New Terraform<br/>provider version"] --> G["make generate"]
     G --> Q{"Did the resource's<br/>schema change?"}
     Q -->|No| N["No diff"]
@@ -203,13 +207,12 @@ versions have the BSL license.
 `docs/ownership.md` in your provider has the full list. Replace the placeholder maintainer in
 `package/crossplane.yaml` before you publish.
 
-[Publishing](provider-guide.md#6-publishing) works as on native.
-[Upgrading](provider-guide.md#5-upgrading) works as on native, with one difference. When a file of
-yours is missing, `update` reports it and does not create it again. The
+[Publishing](publishing.md) and [upgrading](upgrading.md) work as on native. The
 [Go toolchain](provider-guide.md#the-go-toolchain) and
 [Secret cache](provider-guide.md#memory-on-large-clusters) settings are the same on both flavors.
 
 ## Find out more
 
+- [Add another resource](add-a-resource.md#upjet) and [test your provider](testing-your-provider.md).
 - [Upjet's resource configuration guide](https://github.com/crossplane/upjet/blob/main/docs/configuring-a-resource.md)
   covers external names, references, and sensitive fields.

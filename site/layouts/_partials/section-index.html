@@ -1,0 +1,16 @@
+{{/* Replaces Docsy's partial, which skips pages that a content adapter made. */ -}}
+{{ define "guide-list" -}}
+<ul class="guide-list">
+  {{ range . -}}
+  <li><a href="{{ .RelPermalink }}">{{ .Title }}</a><span>{{ .Description }}</span></li>
+  {{ end -}}
+</ul>
+{{ end -}}
+{{ with .Sections.ByWeight -}}
+  {{ range . -}}
+  <h2 id="{{ path.Base .Path }}">{{ .Title }}</h2>
+  {{ template "guide-list" .RegularPages.ByWeight }}
+  {{ end -}}
+{{ else -}}
+  {{ template "guide-list" .RegularPages.ByWeight }}
+{{ end -}}

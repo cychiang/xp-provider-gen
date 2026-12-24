@@ -20,6 +20,7 @@ flowchart TD
 | `e2e-native-full.yml` | Pull request unless only docs changed, weekly, by hand | The full native e2e. Weekly and by hand, also the upgrade run |
 | `e2e-upjet.yml` | The same as `e2e-native-full.yml` | The full upjet e2e. Weekly and by hand, also the upgrade run |
 | `init-stable-go.yml` | Pull requests that touch templates, plugin code, versions, or the `Makefile`, weekly, by hand | Scaffolds both flavors on the newest stable Go |
+| `site.yml` | Pull requests and pushes to `main` that touch `docs/` or `site/`, by hand | Builds the website and checks its links. On `main`, also deploys it to GitHub Pages |
 | `release.yml` | By hand | Tests, tags, and publishes a release |
 
 "Push" means a push to `main` or `develop`. Each workflow file has its exact paths. The e2e jobs

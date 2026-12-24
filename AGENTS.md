@@ -87,6 +87,7 @@ reconsider.
 - `scripts/check-go-version/` — fails CI when `go_version` is below what a pinned dependency requires
 - `hack/check-consistency.sh` — the gate behind `make check-consistency`, six checks including
   `hack/check-links.py` (markdown links and anchors)
+- `site/` — the website (Hugo, Docsy); it renders `docs/`, and `site/data/guides.yaml` is its menu. `make site` builds it and checks it with `hack/check-site.py`
 - `hack/cliff-golden.sh` — golden test for `cliff.toml`'s git-cliff rules (version bump, note
   grouping, ASCII normalization); runs as a step of every `release.yml` run
 - `.goreleaser.yaml`, `cliff.toml` — release automation config for `release.yml`: GoReleaser
@@ -98,8 +99,10 @@ reconsider.
 
 ## Further reading
 
+- [docs/getting-started.md](docs/getting-started.md), [docs/how-it-works.md](docs/how-it-works.md) — first steps, and how a provider and `update` work
 - [docs/tutorial.md](docs/tutorial.md) — build and run a provider end-to-end locally
-- [docs/provider-guide.md](docs/provider-guide.md) — what provider authors edit, and upgrading
+- [docs/provider-guide.md](docs/provider-guide.md) — native reference: files, flags, options
+- [docs/add-a-resource.md](docs/add-a-resource.md), [docs/connect-credentials.md](docs/connect-credentials.md), [docs/testing-your-provider.md](docs/testing-your-provider.md), [docs/publishing.md](docs/publishing.md), [docs/upgrading.md](docs/upgrading.md) — tasks of a provider author
 - [docs/templates.md](docs/templates.md) — add or change generated-provider templates
 - [docs/upjet-provider.md](docs/upjet-provider.md) — build a provider that wraps a Terraform provider
 - [docs/architecture.md](docs/architecture.md) — the generator's contracts and invariants

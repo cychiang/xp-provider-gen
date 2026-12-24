@@ -37,7 +37,7 @@ jobs:
         # Anything that is not docs counts as source, so a file type nobody
         # listed still runs the e2e. Keep this ignore list equal to the
         # paths-ignore in e2e-native-full.yml and e2e-upjet.yml.
-        if echo "$CHANGED_FILES" | grep -vE '^(docs/|LICENSE$)|\.md$' | grep .; then
+        if echo "$CHANGED_FILES" | grep -vE '^(docs/|site/|LICENSE$)|\.md$' | grep .; then
           echo "source=true" >> $GITHUB_OUTPUT
           echo "Source code changes detected"
         else

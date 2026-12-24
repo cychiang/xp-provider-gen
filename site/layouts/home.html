@@ -1,0 +1,131 @@
+{{ define "main" -}}
+{{ $docs := "/docs" -}}
+{{ $n := hugo.Data.scaffold -}}
+<div class="home">
+
+<section class="home-hero">
+  <div class="home-hero__text">
+    <h1>Write the logic. Generate the rest of your Crossplane provider.</h1>
+    <p class="home-lead">xp-provider-gen creates a complete provider project: controllers, CRDs, tests, and the package build. When a new version comes out, one command updates everything except the files you wrote.</p>
+    <p class="home-actions">
+      <a class="btn btn-primary" href="{{ (site.GetPage "/docs/get-started/getting-started").RelPermalink }}">Install and get started</a>
+      <a href="{{ (site.GetPage "/docs/get-started/how-it-works").RelPermalink }}">How it works</a>
+    </p>
+  </div>
+  <figure class="tree" data-tree>
+    <ul>
+      {{ range hugo.Data.tree -}}
+      <li {{ if .yours }}class="yours"{{ end }}>
+        <code>{{ replace .path "/" "/<wbr>" | safeHTML }}</code>
+        <span class="tree__text">{{ .text }}</span>
+        <span class="tree__owner" data-owner="{{ cond (eq .yours true) "Yours" "Generated" }}" data-after="{{ cond (eq .yours true) "Kept" "Rewritten" }}">{{ cond (eq .yours true) "Yours" "Generated" }}</span>
+      </li>
+      {{ end -}}
+    </ul>
+    <figcaption>
+      <button type="button" class="btn btn-outline-primary" hidden>Run update</button>
+      <span role="status">Some of the files in a new provider. You own the marked ones.</span>
+    </figcaption>
+  </figure>
+</section>
+
+<section>
+  <h2 id="first-provider">From an empty directory to a provider that passes its checks</h2>
+  <p>These are the real commands and their output, shortened where you see an ellipsis.</p>
+<pre class="terminal" tabindex="0" aria-label="Terminal session"><code><b>go install github.com/cychiang/xp-provider-gen/cmd/xp-provider-gen@latest</b>
+<b>mkdir provider-awesome &amp;&amp; cd provider-awesome</b>
+<b>xp-provider-gen init --domain=example.com --repo=github.com/example/provider-awesome</b>
+Scaffolding native Crossplane provider project...
+  1. Initialize git repository...
+  …
+  6. Run make reviewable...
+  7. Create initial commit...
+Crossplane provider project initialized successfully!
+
+<b>xp-provider-gen create api --group=compute --version=v1alpha1 --kind=Instance</b>
+Creating Crossplane managed resource API compute/v1alpha1 Instance
+  …
+Crossplane managed resource Instance created successfully!
+
+<b>make reviewable</b>
+[ OK ] go generate linux_arm64
+[ OK ] go mod tidy
+[ OK ] golangci-lint
+[ OK ] go test unit-tests</code></pre>
+  <p>The provider now builds, lints, and passes its tests, with example logic in place of yours. <a href="{{ (site.GetPage "/docs/native/tutorial").RelPermalink }}">The tutorial</a> replaces that logic and runs it on a local cluster.</p>
+</section>
+
+<section>
+  <h2 id="flavors">Is there a good Terraform provider for your API?</h2>
+  <div class="flavors">
+    <div>
+      <h3>No: choose native</h3>
+      <p>You design the resource and write four Go functions: observe, create, update, and delete.</p>
+      <p>You write <mark>external.go</mark>, <mark>client.go</mark>, and <mark>instance_types.go</mark>.</p>
+      <p><a href="{{ (site.GetPage "/docs/native/tutorial").RelPermalink }}">Build a native provider</a></p>
+    </div>
+    <div>
+      <h3>Yes: choose upjet</h3>
+      <p>Types and controllers are generated from the Terraform provider's schema. You choose the resources and configure them.</p>
+      <p>You write <mark>config.go</mark> for each resource, and <mark>clients.go</mark>.</p>
+      <p><a href="{{ (site.GetPage "/docs/upjet/upjet-provider").RelPermalink }}">Build an upjet provider</a></p>
+    </div>
+  </div>
+</section>
+
+<section>
+  <h2 id="numbers">How much of the code is yours</h2>
+  <p>Lines in a new provider with one resource, counted with {{ $n.version }}. The files you fill in start as a working example.</p>
+  {{ $max := 0 -}}
+  {{ range slice $n.native $n.upjet }}{{ $f := . }}{{ range slice "write" "ready" "update" "generate" }}{{ $max = math.Max $max (index $f .).lines }}{{ end }}{{ end -}}
+  {{ $rows := slice
+    (dict "key" "write" "name" "You fill in" "yours" true)
+    (dict "key" "ready" "name" "Yours, ready as it is" "yours" true)
+    (dict "key" "update" "name" "Rewritten by update")
+    (dict "key" "generate" "name" "Written by make generate") -}}
+  <table class="bars">
+    <thead><tr><th scope="col">Who maintains it</th><th scope="col">Native</th><th scope="col">Upjet</th></tr></thead>
+    <tbody>
+      {{ range $row := $rows -}}
+      <tr{{ if $row.yours }} class="yours"{{ end }}>
+        <th scope="row">{{ $row.name }}</th>
+        {{ range $flavor := slice "native" "upjet" -}}
+        {{ $c := index (index $n $flavor) $row.key -}}
+        <td data-flavor="{{ $flavor }}"><span class="bar" style="--share: {{ div (float $c.lines) $max | lang.FormatNumber 4 }}"></span><span class="bar__label">{{ $c.lines | lang.FormatNumber 0 }} lines<small>{{ $c.files }} files</small></span></td>
+        {{ end -}}
+      </tr>
+      {{ end -}}
+    </tbody>
+  </table>
+  <p><a href="{{ (site.GetPage "/docs/get-started/how-it-works").RelPermalink }}#how-much-of-it-you-write">What is counted</a></p>
+</section>
+
+<section>
+  <h2 id="update">An update never touches your files</h2>
+  <p>A generated file says so in its first lines. <code>update</code> rewrites the files that have that line and keeps all others. Then it moves your dependencies, runs the checks, and leaves one diff for you to review.</p>
+<pre class="terminal" tabindex="0" aria-label="Terminal session"><code><b>xp-provider-gen update</b>
+<b>git diff</b>
+<b>git add -A &amp;&amp; git commit -m "chore: update provider core"</b></code></pre>
+  <p><a href="{{ (site.GetPage "/docs/tasks/upgrading").RelPermalink }}">Upgrade a provider</a></p>
+</section>
+
+<section>
+  <h2 id="guides">Find a guide</h2>
+  <div class="guides">
+    {{ range (site.GetPage $docs).Sections.ByWeight -}}
+    <div>
+      <h3>{{ .Title }}</h3>
+      <ul>
+        {{ range .RegularPages.ByWeight }}<li><a href="{{ .RelPermalink }}">{{ .Title }}</a></li>
+        {{ end -}}
+      </ul>
+    </div>
+    {{ end -}}
+  </div>
+</section>
+
+</div>
+{{ with resources.Get "js/home.js" | minify | fingerprint -}}
+<script defer src="{{ .RelPermalink }}" integrity="{{ .Data.Integrity }}"></script>
+{{ end -}}
+{{ end -}}

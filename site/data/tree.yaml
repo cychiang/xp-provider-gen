@@ -1,0 +1,10 @@
+# The file tree on the home page: files of a native provider, and whether the author owns them.
+- { path: Makefile, yours: true, text: your settings }
+- { path: cmd/provider/main.go, text: starts the controllers }
+- { path: apis/compute/v1alpha1/instance_types.go, yours: true, text: the fields of your resource }
+- { path: internal/provider/client.go, yours: true, text: your API client }
+- { path: internal/provider/connector.go, text: reads the credentials }
+- { path: internal/controller/instance/external.go, yours: true, text: your logic }
+- { path: internal/controller/instance/external_test.go, yours: true, text: its test }
+- { path: internal/controller/instance/wiring.go, text: runs your logic }
+- { path: hack/xp-provider-gen.mk, text: "builds, tests, publishes" }

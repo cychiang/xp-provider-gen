@@ -1,0 +1,43 @@
+{
+  "version": "v0.5.0",
+  "native": {
+    "init_files": 33,
+    "create_api_files": 11,
+    "write": {
+      "files": 4,
+      "lines": 421
+    },
+    "ready": {
+      "files": 16,
+      "lines": 604
+    },
+    "update": {
+      "files": 14,
+      "lines": 1106
+    },
+    "generate": {
+      "files": 10,
+      "lines": 905
+    }
+  },
+  "upjet": {
+    "init_files": 37,
+    "create_api_files": 1,
+    "write": {
+      "files": 2,
+      "lines": 124
+    },
+    "ready": {
+      "files": 15,
+      "lines": 571
+    },
+    "update": {
+      "files": 21,
+      "lines": 1306
+    },
+    "generate": {
+      "files": 37,
+      "lines": 4520
+    }
+  }
+}

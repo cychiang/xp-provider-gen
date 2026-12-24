@@ -1,0 +1,20 @@
+{{/* Makes one page from each file in docs/ that data/guides.yaml lists. The title is the file's first
+  heading, so the files need no front matter and read the same on github.com. */ -}}
+{{ range $i, $group := hugo.Data.guides -}}
+  {{ $.AddPage (dict "kind" "section" "path" $group.path "title" $group.title "weight" (add $i 1)) -}}
+  {{ range $j, $page := $group.pages -}}
+    {{ $source := printf "%s.md" $page.file -}}
+    {{ with resources.Get (printf "guides/%s" $source) -}}
+      {{ $title := strings.TrimPrefix "# " (index (split .Content "\n") 0) -}}
+      {{ $.AddPage (dict
+        "path" (printf "%s/%s" $group.path $page.file)
+        "title" $title
+        "description" $page.text
+        "weight" (add $j 1)
+        "params" (dict "source" (printf "docs/%s" $source))
+        "content" (dict "mediaType" "text/markdown" "value" (strings.TrimPrefix (printf "# %s" $title) .Content))) -}}
+    {{ else -}}
+      {{ errorf "data/guides.yaml names docs/%s, which does not exist" $source -}}
+    {{ end -}}
+  {{ end -}}
+{{ end -}}

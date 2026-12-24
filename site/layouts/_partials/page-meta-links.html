@@ -1,0 +1,5 @@
+{{ with .Params.source -}}
+<div class="td-page-meta ms-2 pb-1 pt-2 mb-0">
+  <a href="{{ site.Params.github_repo }}/edit/main/{{ . }}"><i class="fa-solid fa-pen-to-square"></i> Edit this page on GitHub</a>
+</div>
+{{ end -}}
