@@ -63,7 +63,7 @@ provider-k8s/
 ├── Makefile                               init         yours, the Terraform version
 ├── config/
 │   ├── provider.go                        init         generated
-│   ├── zz_resources.go                    create api   generated
+│   ├── zz_resources.go                    init         generated, one entry for each kind
 │   └── configmap/config.go                create api   yours, the resource's settings
 ├── internal/
 │   ├── clients/clients.go                 init         yours, the credentials

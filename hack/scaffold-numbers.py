@@ -71,9 +71,7 @@ def measure(binary, flavor):
         project = os.path.join(tmp, flavor["init"][0].rsplit("/", 1)[1])
         os.mkdir(project)
         run(project, binary, "init", "--domain=example.com", *flavor["init"])
-        after_init = files(project)
         run(project, binary, "create", "api", *flavor["api"])
-        after_api = files(project)
         if flavor["generate"]:
             run(project, "make", "generate")
 
@@ -84,7 +82,7 @@ def measure(binary, flavor):
             c = counts[owner(f, content, flavor["write"])]
             c["files"] += 1
             c["lines"] += content.count(b"\n")
-        return {"init_files": len(after_init), "create_api_files": len(after_api - after_init), **counts}
+        return counts
 
 
 def table(result):

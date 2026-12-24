@@ -80,5 +80,5 @@ make e2e-clean
 xp-provider-gen create-test --name=bucket-drift --kind=Bucket
 ```
 
-It writes `test/behavior/bucket-drift/chainsaw-test.yaml`, which applies
+It writes `test/behavior/bucket-drift/chainsaw-test.yaml`, which applies a Bucket with the spec from
 `examples/storage/bucket.yaml` and has TODOs for your assertions. It never overwrites a test.

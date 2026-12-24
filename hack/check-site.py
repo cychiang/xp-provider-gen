@@ -4,9 +4,10 @@
 - A link or asset on this site exists, under the path that GitHub Pages serves it from, and a
   #fragment names an element on the page.
 - A link to a file in this repository names a file that exists.
-- No page loads a script, style, font, or image from another host.
+- No `src`, `href`, or CSS `url()` loads a script, style, font, or image from another host.
 - Every diagram has a text description.
 """
+import json
 import os
 import re
 import sys
@@ -23,7 +24,8 @@ NOT_LOADED = {"canonical", "alternate"}  # <link rel> values that only name a pa
 class Page(HTMLParser):
     def __init__(self):
         super().__init__()
-        self.ids, self.refs, self.diagrams, self.in_diagram = set(), [], [], False
+        self.ids, self.refs, self.diagrams = set(), [], []
+        self.in_diagram = self.in_plugin = False
 
     def handle_starttag(self, tag, attrs):
         a = dict(attrs)
@@ -35,17 +37,23 @@ class Page(HTMLParser):
                 self.refs.append((a[name], loaded))
         if a.get("data-offline-search-index-json-src"):
             self.refs.append((a["data-offline-search-index-json-src"], True))
-        if tag == "pre" and a.get("class") == "mermaid":
+        if a.get("data-docsy-plugin"):
+            self.in_plugin = True
+        if tag == "pre" and "mermaid" in (a.get("class") or "").split():
             self.in_diagram = True
             self.diagrams.append("")
 
     def handle_data(self, data):
         if self.in_diagram:
             self.diagrams[-1] += data
+        if self.in_plugin:  # the settings of the Mermaid loader name its script
+            self.refs.append((json.loads(data)["url"], True))
 
     def handle_endtag(self, tag):
         if tag == "pre":
             self.in_diagram = False
+        if tag == "script":
+            self.in_plugin = False
 
 
 def output_file(path):

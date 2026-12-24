@@ -21,7 +21,7 @@ module:
     # Served from this site, so that a page never calls another host.
     - { source: node_modules/lunr/lunr.min.js, target: assets/js/lunr.min.js }
     - { source: node_modules/mermaid/dist/mermaid.esm.min.mjs, target: static/js/mermaid/mermaid.esm.min.mjs }
-    - { source: node_modules/mermaid/dist/chunks/mermaid.esm.min, target: static/js/mermaid/chunks/mermaid.esm.min }
+    - { source: node_modules/mermaid/dist/chunks/mermaid.esm.min, target: static/js/mermaid/chunks/mermaid.esm.min, files: ["*.mjs"] }
     - { source: node_modules/@fontsource-variable/atkinson-hyperlegible-next/files, target: static/fonts, files: ["*-latin-wght-*.woff2"] }
     - { source: node_modules/@fontsource-variable/atkinson-hyperlegible-mono/files, target: static/fonts, files: ["*-latin-wght-normal.woff2"] }
 
