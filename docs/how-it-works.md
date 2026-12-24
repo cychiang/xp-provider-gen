@@ -3,10 +3,10 @@
 Four commands create and maintain your provider. Between them, you write your own logic.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accDescr: You run init and create api, write your logic, run make e2e, and run make publish. When a new generator version is released, you run update, review the git diff, and go back to make e2e.
-    I["init"] --> A["create api"] --> L["You write<br/>your logic"] --> T["make e2e"] --> P["make publish"]
-    N["New generator<br/>release"] --> U["update"] --> D["You review<br/>git diff"]
+    I["init"] --> A["create api"] --> L["You write your logic"] --> T["make e2e"] --> P["make publish"]
+    N["New generator release"] --> U["update"] --> D["You review git diff"]
     D --> T
 ```
 
@@ -121,11 +121,11 @@ Crossplane calls your four functions. What `Observe` returns decides which one c
 sequenceDiagram
     accDescr: Kubernetes tells the generated wiring.go that an Instance changed. The generated code reads the ProviderConfig and credentials and calls Observe in your external.go, which gets the resource from your API. Then the generated code calls Create if the resource does not exist, Update if it differs from the spec, or Delete if the Instance is being deleted, and sets the Ready and Synced conditions.
     participant K as Kubernetes
-    participant W as wiring.go, connector.go (generated)
-    participant E as external.go (yours)
+    participant W as wiring.go,<br/>connector.go<br/>(generated)
+    participant E as external.go<br/>(yours)
     participant A as Your API
     K->>W: An Instance changed
-    W->>W: Read the ProviderConfig and credentials
+    W->>W: Read the ProviderConfig<br/>and credentials
     W->>E: Observe
     E->>A: Get the resource
     E-->>W: Exists? Up to date?
@@ -152,17 +152,17 @@ credentials.
 sequenceDiagram
     accDescr: Kubernetes tells the generated controller that a ConfigMap resource changed. The controller gets the Terraform provider configuration with the credentials from your clients.go. It asks the Terraform provider to read the resource from your API and compare it with the spec, to apply or destroy if needed, and then sets the Ready and Synced conditions.
     participant K as Kubernetes
-    participant C as Controller (generated)
-    participant L as clients.go (yours)
-    participant T as Terraform provider
+    participant C as Controller<br/>(generated)
+    participant L as clients.go<br/>(yours)
+    participant T as Terraform<br/>provider
     participant A as Your API
-    K->>C: A ConfigMap resource changed
-    C->>L: Get the credentials
-    L-->>C: Terraform provider configuration
-    C->>T: Read and compare with the spec
-    T->>A: Get the resource
-    C->>T: Apply or destroy, if needed
-    T->>A: Change the resource
+    K->>C: A ConfigMap<br/>resource changed
+    C->>L: Get the<br/>credentials
+    L-->>C: Provider<br/>configuration
+    C->>T: Read and compare<br/>with the spec
+    T->>A: Get the<br/>resource
+    C->>T: Apply or destroy,<br/>if needed
+    T->>A: Change the<br/>resource
     C->>K: Set Ready and Synced
 ```
 
@@ -174,9 +174,9 @@ the controller.
 Each step tests more of the real thing, and takes longer.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accDescr: Four checks in order: unit tests of your logic without a cluster, make reviewable with generate, lint, and unit tests, make dev with your code on kind, and make e2e with your package on Crossplane.
-    A["Unit tests<br/>your logic<br/>no cluster"] --> B["make reviewable<br/>generate, lint,<br/>unit tests"] --> C["make dev<br/>your code<br/>on kind"] --> D["make e2e<br/>your package<br/>on Crossplane"]
+    A["Unit tests<br/>your logic, no cluster"] --> B["make reviewable<br/>generate, lint, unit tests"] --> C["make dev<br/>your code on kind"] --> D["make e2e<br/>your package on Crossplane"]
 ```
 
 [Test your provider](testing-your-provider.md) describes each one.

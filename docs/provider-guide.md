@@ -32,10 +32,10 @@ a clean working tree.
 ### Commits while you scaffold
 
 ```mermaid
-flowchart LR
+flowchart TD
     accDescr: init makes the initial commit, and create api amends it. After your first own commit, create api adds a new commit.
-    A["init<br/>Initial commit"] --> B["create api<br/>amends it"]
-    B --> C["Your first<br/>commit"] --> D["create api<br/>adds a commit"]
+    A["init<br/>makes the initial commit"] --> B["create api<br/>amends it"]
+    B --> C["Your first commit"] --> D["create api<br/>adds a commit"]
 ```
 
 - Make your own first commit before you push. Otherwise the next `create api` amends a commit

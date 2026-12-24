@@ -4,7 +4,7 @@ A managed resource names a ProviderConfig. The ProviderConfig says where the cre
 code turns them into a client.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accDescr: A managed resource names a ProviderConfig with providerConfigRef. The ProviderConfig names a Secret with secretRef. Your code in client.go or clients.go gets both and connects to your API.
     M["Managed resource"] -->|providerConfigRef| P["ProviderConfig"]
     P -->|secretRef| S["Secret"]

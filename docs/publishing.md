@@ -4,9 +4,9 @@ One command builds the package for each platform, and one pushes it. It works th
 and upjet.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accDescr: Six steps: commit on main, git tag, make build.all, make publish, the package is in ghcr.io under the owner and provider name with the version, and you install it in Crossplane.
-    A["Commit on main"] --> B["git tag"] --> C["make build.all"] --> D["make publish"] --> E["ghcr.io/&lt;owner&gt;/<br/>&lt;provider&gt;:&lt;version&gt;"] --> F["Install it<br/>in Crossplane"]
+    A["Commit on main"] --> B["git tag"] --> C["make build.all"] --> D["make publish"] --> E["ghcr.io/&lt;owner&gt;/<br/>&lt;provider&gt;:&lt;version&gt;"] --> F["Install it in Crossplane"]
 ```
 
 ## 1. Prepare

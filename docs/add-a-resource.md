@@ -3,9 +3,9 @@
 Run `create api` once for each kind. It adds the new kind and leaves the others alone.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accDescr: Five steps: commit your work, run create api, edit the kind's files, run make generate, and run make reviewable.
-    A["Commit<br/>your work"] --> B["create api"] --> C["Edit the<br/>kind's files"] --> D["make generate"] --> E["make reviewable"]
+    A["Commit your work"] --> B["create api"] --> C["Edit the kind's files"] --> D["make generate"] --> E["make reviewable"]
 ```
 
 `create api` commits the whole working tree, so commit or stash your own edits first.

@@ -4,9 +4,9 @@
 date. You write the part that is specific to your API.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accDescr: Six steps: install, init, create api, write your logic, make e2e, and make publish.
-    A["Install"] --> B["init"] --> C["create api"] --> D["Write your<br/>logic"] --> E["make e2e"] --> F["make publish"]
+    A["Install"] --> B["init"] --> C["create api"] --> D["Write your logic"] --> E["make e2e"] --> F["make publish"]
 ```
 
 ## Install

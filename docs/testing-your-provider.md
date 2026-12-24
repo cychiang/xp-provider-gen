@@ -3,7 +3,7 @@
 Run the fast tests while you write code, and the slow ones before you publish.
 
 ```mermaid
-flowchart LR
+flowchart TD
     accDescr: Four commands in order: make test for your logic without a cluster, make reviewable which also generates and lints, make dev for native providers which runs your code from source on kind, and make e2e which runs the built package on Crossplane.
     U["make test<br/>your logic, no cluster"] --> R["make reviewable<br/>also generates and lints"]
     R --> D["make dev<br/>your code from source,<br/>on kind (native)"]
@@ -36,11 +36,11 @@ To start with an empty cluster, run `make dev-clean` and then `make dev`.
 ## What each test proves
 
 ```mermaid
-flowchart TD
+flowchart LR
     accDescr: The unit test in external_test.go proves that Observe reports the right state and that Create and Update reach it. uptest applies the examples and proves that the packaged provider creates the resource, that it gets Ready and Synced, and that it is deleted. chainsaw tests in test/behavior prove that the controller behaves as you say, such as while it is paused.
-    A["Unit test<br/>external_test.go"] --> A1["Observe reports the right state,<br/>Create and Update reach it"]
-    B["uptest<br/>examples/&lt;group&gt;/&lt;kind&gt;.yaml"] --> B1["The packaged provider creates the resource,<br/>it gets Ready and Synced, and it is deleted"]
-    C["chainsaw<br/>test/behavior/"] --> C1["The controller behaves as you say,<br/>such as while it is paused"]
+    A["Unit test<br/>external_test.go"] --> A1["Observe reports the right state, Create and Update reach it"]
+    B["uptest<br/>examples/&lt;group&gt;/&lt;kind&gt;.yaml"] --> B1["The packaged provider creates the resource, it gets Ready and Synced, and it is deleted"]
+    C["chainsaw<br/>test/behavior/"] --> C1["The controller behaves as you say, such as while it is paused"]
 ```
 
 `create api` seeds one of each for a native kind. All three are yours to edit:

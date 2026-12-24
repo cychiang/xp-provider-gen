@@ -1,7 +1,7 @@
 # Develop the generator
 
 ```mermaid
-flowchart LR
+flowchart TD
     accDescr: Make a change and run make reviewable. If it touches templates, the engine, or the pipeline, also compare scaffolds and run the e2e. Then open a pull request.
     A["Change"] --> B["make reviewable"] --> C{"Templates, engine,<br/>or pipeline?"}
     C -->|Yes| D["Scaffold diff<br/>and e2e"] --> E["Pull request"]
