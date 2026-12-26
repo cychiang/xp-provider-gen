@@ -292,8 +292,9 @@ write `examples/core/namespace.yaml`, starting from
 ## Limits
 
 - **Another group.** Use a new `--group`. A provider can serve any number of groups.
-- **The same kind name twice.** Do not use one kind name in two groups or two versions. The kind's
-  controller folder is named after the kind alone, so the second one replaces the wiring of the first.
+- **The same kind name twice.** `create api` refuses a kind name that the provider already has in
+  another group or version, because the kind's folder is named after the kind alone. Use another
+  name, such as `StorageBucket`.
 - **Undo a `create api`.** If it stopped with an error, nothing was committed. Run
   `git reset --hard && git clean -fd` to remove what it wrote. That also removes your own
   uncommitted edits.
