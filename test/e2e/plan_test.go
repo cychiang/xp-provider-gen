@@ -245,8 +245,9 @@ func TestAPlanWithNothingToRunIsRejected(t *testing.T) {
 }
 
 const (
-	sideLane  = "side"
-	joinStage = "joins"
+	sideLane    = "side"
+	joinStage   = "joins"
+	besideStage = "beside"
 )
 
 // lanePlan is a full-mode plan of stages on a host with Docker.
@@ -279,7 +280,7 @@ func TestALaneRunsBesideTheMainOneInItsOwnOrderAndIsJoinedAtTheStageThatAsksForI
 	plan := lanePlan(t,
 		waits,
 		inLane(sideLane, counting("side-2", &ran, nil)),
-		Stage{Name: "beside", Run: func(*Env) error { close(release); return nil }},
+		Stage{Name: besideStage, Run: func(*Env) error { close(release); return nil }},
 		Stage{Name: joinStage, Join: sideLane, Run: counting(joinStage, &ran, nil).Run},
 	)
 	var out bytes.Buffer
@@ -315,7 +316,7 @@ func TestAFailureInAnyLaneFailsTheRunAndStartsNothingAfterIt(t *testing.T) {
 	}{
 		{"joined lane", sideLane, boom, nil, sideLane, []string{"side-next", joinStage}},
 		{"lane nothing joins", "", boom, nil, sideLane, []string{"side-next"}},
-		{"main lane", sideLane, nil, boom, "beside", []string{joinStage}},
+		{"main lane", sideLane, nil, boom, besideStage, []string{joinStage}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var ran []string
@@ -324,7 +325,7 @@ func TestAFailureInAnyLaneFailsTheRunAndStartsNothingAfterIt(t *testing.T) {
 			plan := lanePlan(t,
 				inLane(sideLane, counting(sideLane, &ran, tt.side)),
 				inLane(sideLane, counting("side-next", &ran, nil)),
-				counting("beside", &ran, tt.beside),
+				counting(besideStage, &ran, tt.beside),
 				joins,
 			)
 			var out bytes.Buffer
@@ -350,7 +351,7 @@ func TestAMainLaneFailureStillWaitsForTheOtherLanes(t *testing.T) {
 			time.Sleep(50 * time.Millisecond)
 			return nil
 		}},
-		Stage{Name: "beside", Run: func(*Env) error {
+		Stage{Name: besideStage, Run: func(*Env) error {
 			<-started
 			close(failed)
 			return errors.New("boom")
