@@ -102,7 +102,9 @@ func (e *Env) runStage(s Stage) error {
 }
 
 // exec runs a command with GOTOOLCHAIN unset, whatever the caller's
-// environment holds.
+// environment holds. Every go command compiles with the flags the scaffold's
+// Makefile builds the provider with, so a package is compiled once per run and
+// not once for each set of flags.
 func (e *Env) exec(dir, stdin, name string, args ...string) (string, error) {
 	return e.execEnv(nil, dir, stdin, name, args...)
 }
@@ -117,7 +119,7 @@ func (e *Env) execEnv(extra []string, dir, stdin, name string, args ...string) (
 	cmd.WaitDelay = killGrace
 	unsetToolchain := func(kv string) bool { return strings.HasPrefix(kv, "GOTOOLCHAIN=") }
 	cmd.Env = append(slices.DeleteFunc(os.Environ(), unsetToolchain),
-		"KUBECONFIG="+e.Kubeconfig, "KIND_CLUSTER_NAME="+e.Cluster)
+		"KUBECONFIG="+e.Kubeconfig, "KIND_CLUSTER_NAME="+e.Cluster, "CGO_ENABLED=0", "GOFLAGS=-trimpath")
 	if e.Lane != "" {
 		tmp, err := e.laneTmp()
 		if err != nil {
