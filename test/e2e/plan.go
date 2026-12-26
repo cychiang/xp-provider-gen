@@ -187,7 +187,9 @@ func (x *execution) start(lane string) {
 // first failure, in any lane, no stage starts. Every stage that did not run is
 // named in the output and in the results, which are in declared order.
 func Execute(p Plan, env *Env, out io.Writer) (Verdict, []StageResult) {
-	x := &execution{plan: p, env: env, lanes: map[string]chan struct{}{}, out: out, results: make([]StageResult, len(p.Run))}
+	x := &execution{
+		plan: p, env: env, lanes: map[string]chan struct{}{}, out: out, results: make([]StageResult, len(p.Run)),
+	}
 	for i, s := range p.Run {
 		if s.Lane != "" {
 			if x.lanes[s.Lane] == nil {

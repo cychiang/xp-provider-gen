@@ -244,6 +244,11 @@ func TestAPlanWithNothingToRunIsRejected(t *testing.T) {
 	}
 }
 
+const (
+	sideLane  = "side"
+	joinStage = "joins"
+)
+
 // lanePlan is a full-mode plan of stages on a host with Docker.
 func lanePlan(t *testing.T, stages ...Stage) Plan {
 	t.Helper()
@@ -263,7 +268,7 @@ func inLane(lane string, s Stage) Stage {
 func TestALaneRunsBesideTheMainOneInItsOwnOrderAndIsJoinedAtTheStageThatAsksForIt(t *testing.T) {
 	var ran []string
 	release := make(chan struct{})
-	waits := Stage{Name: "side-1", Lane: "side", Run: func(*Env) error {
+	waits := Stage{Name: "side-1", Lane: sideLane, Run: func(*Env) error {
 		select {
 		case <-release:
 			return nil
@@ -273,9 +278,9 @@ func TestALaneRunsBesideTheMainOneInItsOwnOrderAndIsJoinedAtTheStageThatAsksForI
 	}}
 	plan := lanePlan(t,
 		waits,
-		inLane("side", counting("side-2", &ran, nil)),
+		inLane(sideLane, counting("side-2", &ran, nil)),
 		Stage{Name: "beside", Run: func(*Env) error { close(release); return nil }},
-		Stage{Name: "joins", Join: "side", Run: counting("joins", &ran, nil).Run},
+		Stage{Name: joinStage, Join: sideLane, Run: counting(joinStage, &ran, nil).Run},
 	)
 	var out bytes.Buffer
 	verdict, results := Execute(plan, &Env{}, &out)
@@ -308,17 +313,17 @@ func TestAFailureInAnyLaneFailsTheRunAndStartsNothingAfterIt(t *testing.T) {
 		failedAt     string
 		notRun       []string
 	}{
-		{"joined lane", "side", boom, nil, "side", []string{"side-next", "joins"}},
-		{"lane nothing joins", "", boom, nil, "side", []string{"side-next"}},
-		{"main lane", "side", nil, boom, "beside", []string{"joins"}},
+		{"joined lane", sideLane, boom, nil, sideLane, []string{"side-next", joinStage}},
+		{"lane nothing joins", "", boom, nil, sideLane, []string{"side-next"}},
+		{"main lane", sideLane, nil, boom, "beside", []string{joinStage}},
 	} {
 		t.Run(tt.name, func(t *testing.T) {
 			var ran []string
-			joins := counting("joins", &ran, nil)
+			joins := counting(joinStage, &ran, nil)
 			joins.Join = tt.join
 			plan := lanePlan(t,
-				inLane("side", counting("side", &ran, tt.side)),
-				inLane("side", counting("side-next", &ran, nil)),
+				inLane(sideLane, counting(sideLane, &ran, tt.side)),
+				inLane(sideLane, counting("side-next", &ran, nil)),
 				counting("beside", &ran, tt.beside),
 				joins,
 			)
@@ -333,6 +338,27 @@ func TestAFailureInAnyLaneFailsTheRunAndStartsNothingAfterIt(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+func TestAMainLaneFailureStillWaitsForTheOtherLanes(t *testing.T) {
+	started, failed := make(chan struct{}), make(chan struct{})
+	plan := lanePlan(t,
+		Stage{Name: sideLane, Lane: sideLane, Run: func(*Env) error {
+			close(started)
+			<-failed
+			time.Sleep(50 * time.Millisecond)
+			return nil
+		}},
+		Stage{Name: "beside", Run: func(*Env) error {
+			<-started
+			close(failed)
+			return errors.New("boom")
+		}},
+	)
+	verdict, results := Execute(plan, &Env{}, &bytes.Buffer{})
+	if verdict != VerdictFailed || results[0].Status != StatusPass {
+		t.Errorf("verdict %s with the side lane %q, want FAILED and pass", verdict, results[0].Status)
 	}
 }
 

@@ -102,9 +102,9 @@ func (e *Env) runStage(s Stage) error {
 }
 
 // exec runs a command with GOTOOLCHAIN unset, whatever the caller's
-// environment holds. Every go command compiles with the flags the scaffold's
-// Makefile builds the provider with, so a package is compiled once per run and
-// not once for each set of flags.
+// environment holds. Cgo is off and paths are trimmed for every go command, as
+// in the scaffold's own build, because a package compiled either way is not
+// reused for the other.
 func (e *Env) exec(dir, stdin, name string, args ...string) (string, error) {
 	return e.execEnv(nil, dir, stdin, name, args...)
 }
@@ -172,13 +172,16 @@ func (e *Env) kubectl(stdin string, args ...string) (string, error) {
 }
 
 // tool finds a binary that the build of the provider, or of a lane's copy of
-// it, downloaded, else the PATH one.
+// it, downloaded, else the PATH one. The build makes a tool executable once it
+// is complete, so one that is not is still being downloaded.
 func (e *Env) tool(name string) string {
 	m, _ := filepath.Glob(filepath.Join(e.Work, "*", ".cache/tools/*", name+"-*"))
-	if len(m) == 0 {
-		return name
+	for _, path := range m {
+		if info, err := os.Stat(path); err == nil && info.Mode()&0o111 != 0 {
+			return path
+		}
 	}
-	return m[0]
+	return name
 }
 
 func (e *Env) path(rel string) string { return filepath.Join(e.Dir, rel) }
@@ -946,9 +949,6 @@ func stageStockClone(e *Env) error {
 //
 // It runs beside the stages that deploy to the run's main cluster, so it has a
 // cluster and a kubeconfig of its own.
-//
-// The behavior tests use objects with names of their own, so they run side by
-// side: chainsaw takes the last --parallel, and the scaffold's own is 1.
 func stageStockE2E(e *Env) error {
 	stock := e.stock()
 	e.Cluster, e.Kubeconfig = e.stockCluster(), filepath.Join(e.Work, "stock.kubeconfig")
@@ -959,7 +959,7 @@ func stageStockE2E(e *Env) error {
 	if _, err := e.exec(stock, "", e.Head, cmdCreateTest, "--kind="+e.F.TestKind, "--name="+lifecycleTest); err != nil {
 		return err
 	}
-	if _, err := e.makeIn(stock, "e2e", "CHAINSAW_ARGS=--parallel 4"); err != nil {
+	if _, err := e.makeIn(stock, "e2e"); err != nil {
 		return err
 	}
 	return assertChainsawRan(filepath.Join(stock, "junit.xml"))

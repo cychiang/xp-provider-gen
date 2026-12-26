@@ -146,8 +146,7 @@ func newUpdateFinalizePipeline() *Pipeline {
 // re-generating is not optional on an already-generated one: the generated
 // code must track the upjet version `update` just applied. Generation needs
 // network access (Terraform, the provider schema) and takes minutes on a cold
-// cache. Verified on an e2e-generated provider: never-generated, generated,
-// and after a framework dependency bump.
+// cache.
 func newUpjetUpdateFinalizePipeline() *Pipeline {
 	return &Pipeline{
 		steps: []Step{
