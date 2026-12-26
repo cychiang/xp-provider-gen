@@ -34,6 +34,10 @@ jobs:
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go.mod
+        # The run compiles the generated provider, whose dependencies come from
+        # this file and not from go.sum. go.sum is left out, which keeps the key
+        # apart from the one e2e-native-full.yml uses.
+        cache-dependency-path: pkg/versions/dependencies.yaml
 
     - name: Configure git identity for generated commits
       run: |
@@ -73,6 +77,10 @@ jobs:
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go.mod
+        # The run compiles the generated provider, whose dependencies come from
+        # this file and not from go.sum. go.sum is left out, which keeps the key
+        # apart from the one e2e-native-full.yml uses.
+        cache-dependency-path: pkg/versions/dependencies.yaml
 
     - name: Configure git identity for generated commits
       run: |

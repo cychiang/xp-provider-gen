@@ -3,16 +3,15 @@ name: E2E Native (full) & Upgrade
 permissions:
   contents: read
 
-# The fast native e2e in test.yml runs on every PR without its cluster stages
-# (kind + Crossplane + a real external object), so PRs stay fast and the run
-# ends in VERDICT PARTIAL. Those stages — a generated native provider actually
-# deploying to a real cluster and reconciling — and the upgrade of a provider
-# scaffolded by the newest published release (the check that protects provider
-# authors from a breaking generator bump) are both expensive and both valuable,
-# so they run here instead. The full run is on a weekly schedule, on demand, and
-# on every PR except one that touches only docs (paths-ignore): a path allow-list
-# silently skips the PRs whose dependency it forgot, so this lists what is safe
-# to skip, not what to run. The upgrade run is on the schedule and on demand only.
+# The full native e2e: every stage, including those that deploy a generated
+# provider to a real cluster (kind + Crossplane + a real external object) and
+# reconcile. test.yml runs the stages that need no cluster again on a push. The
+# upgrade of a provider scaffolded by the newest published release is the check
+# that protects provider authors from a breaking generator bump. The full run is
+# on a weekly schedule, on demand, and on every PR except one that touches only
+# docs (paths-ignore): a path allow-list silently skips the PRs whose dependency
+# it forgot, so this lists what is safe to skip, not what to run. The upgrade run
+# is on the schedule and on demand only.
 on:
   schedule:
     - cron: '0 5 * * 1'
@@ -38,6 +37,11 @@ jobs:
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go.mod
+        # The run compiles the generated provider, whose dependencies come from
+        # this file and not from go.sum.
+        cache-dependency-path: |
+          go.sum
+          pkg/versions/dependencies.yaml
 
     - name: Configure git identity for generated commits
       run: |
@@ -74,6 +78,11 @@ jobs:
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go.mod
+        # The run compiles the generated provider, whose dependencies come from
+        # this file and not from go.sum.
+        cache-dependency-path: |
+          go.sum
+          pkg/versions/dependencies.yaml
 
     - name: Configure git identity for generated commits
       run: |

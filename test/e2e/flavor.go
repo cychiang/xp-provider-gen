@@ -40,8 +40,9 @@ type Flavor struct {
 	// ToolProbe is a tool-owned file create api rewrites, UserProbe a user-owned
 	// one it leaves alone.
 	ToolProbe, UserProbe string
-	// StockMsg is the subject of the commit stock-e2e runs on.
-	StockMsg string
+	// GeneratedMsg is the subject of the commit that holds the scaffold as the
+	// first three stages leave it, and StockMsg of the one stock-e2e runs on.
+	GeneratedMsg, StockMsg string
 	// ToolOwned must carry the generated header and UserOwned must not. Every
 	// ToolOwned file must also be in the tool-owned set of a fresh scaffold.
 	ToolOwned, UserOwned []string
@@ -66,33 +67,52 @@ func flavorFor(name string) (*Flavor, error) {
 	return nil, fmt.Errorf("no stages declared for flavor %q", name)
 }
 
-// Stages is the one declared list both flavors run, in plan order.
+// The lanes that run beside the main one.
+const (
+	laneRepeat  = "repeat"
+	laneStock   = "stock"
+	laneUpdates = "updates"
+	laneCluster = "cluster"
+)
+
+// Stages is the one declared list both flavors run, in plan order. The main
+// lane builds up the provider and then deploys it. Each other lane works in a
+// directory of its own, so it can run beside the main one.
 func (f *Flavor) Stages() []Stage {
 	docker := []Capability{CapDocker}
+	stock := []Stage{
+		{Name: "stock-clone", Needs: docker, When: Case.Head, Run: stageStockClone},
+		{Name: "stock-e2e", Needs: docker, When: Case.Head, Lane: laneStock, Run: stageStockE2E},
+	}
 	stages := []Stage{
 		{Name: cmdInit, Run: f.Scaffold},
 		{Name: "create-api", Run: f.CreateAPIStage},
-		{Name: "generate", Run: f.Generate},
-		{Name: "repeat-scaffold", When: Case.Head, Run: stageRepeatScaffold},
-		{Name: "user-logic", Run: f.UserLogic},
-		// stock-e2e works on a clone made before it starts, so the update stages
-		// that run beside it share nothing with it but the cluster name:
-		// install-in-kind joins first, and stock-e2e's e2e-clean deletes that
-		// cluster, so install-in-kind starts on none.
-		{Name: "stock-clone", Needs: docker, When: Case.Head, Run: stageStockClone},
-		{Name: "stock-e2e", Needs: docker, When: Case.Head, Background: true, Run: stageStockE2E},
-		{Name: "update-to-head", When: Case.Release, Run: stageUpdateToHead},
-		{Name: "refuse-old-generator", When: Case.Release, Run: stageRefuseOldGenerator},
-		{Name: "update-noop", Run: stageUpdateNoop},
-		{Name: "orphan-removal", Run: stageOrphanRemoval},
-		{Name: "create-api-refresh", Run: stageCreateAPIRefresh},
-		{Name: cmdCreateTest, Run: stageCreateTest},
-		{Name: "publish-plan", Run: stagePublishPlan},
 	}
+	// The longest lane starts as soon as the commit it runs on exists.
+	if f.StockMsg == initialCommitMsg {
+		stages, stock = append(stages, stock...), nil
+	}
+	stages = append(stages,
+		Stage{Name: "generate", Run: f.Generate},
+		Stage{Name: "repeat-scaffold", When: Case.Head, Lane: laneRepeat, Run: stageRepeatScaffold},
+		Stage{Name: "user-logic", Run: f.UserLogic},
+	)
+	stages = append(stages, stock...)
+	stages = append(stages,
+		Stage{Name: "update-to-head", When: Case.Release, Run: stageUpdateToHead},
+		Stage{Name: "refuse-old-generator", When: Case.Release, Run: stageRefuseOldGenerator},
+		Stage{Name: "lane-copies", Run: stageLaneCopies},
+		Stage{Name: "update-noop", Lane: laneUpdates, Run: inLaneCopy(stageUpdateNoop)},
+		Stage{Name: "orphan-removal", Lane: laneUpdates, Run: inLaneCopy(stageOrphanRemoval)},
+		Stage{Name: "create-api-refresh", Lane: laneUpdates, Run: inLaneCopy(stageCreateAPIRefresh)},
+		Stage{Name: cmdCreateTest, Lane: laneUpdates, Run: inLaneCopy(stageCreateTest)},
+		Stage{Name: "publish-plan", Lane: laneUpdates, Run: inLaneCopy(stagePublishPlan)},
+		Stage{Name: "cluster-up", Needs: docker, Lane: laneCluster, Run: inLaneCopy(stageClusterUp)},
+	)
 	stages = append(stages, f.Extra...)
 	return append(stages,
 		Stage{Name: "build-xpkg", Needs: docker, Run: func(e *Env) error { return e.make("build") }},
-		Stage{Name: "install-in-kind", Needs: docker, Join: true, Run: stageInstallInKind},
+		Stage{Name: "install-in-kind", Needs: docker, Join: laneCluster, Run: stageInstallInKind},
 		Stage{Name: "provider-config", Needs: docker, Run: func(e *Env) error { return e.F.Live.ProviderConfig(e) }},
 		Stage{Name: "mr-ready-synced", Needs: docker, Run: stageReadySynced},
 		Stage{Name: "mr-update", Needs: docker, Run: stageMRUpdate},

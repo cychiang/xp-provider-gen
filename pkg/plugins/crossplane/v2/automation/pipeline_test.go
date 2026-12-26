@@ -69,7 +69,6 @@ func TestNewInitPipeline_CommitsLast(t *testing.T) {
 		"Add build submodule from " + cfg.Git.BuildSubmoduleURL,
 		"Run make submodules",
 		"Tidy dependencies (go mod tidy)",
-		stepNameMakeGenerate,
 		stepNameMakeReviewable,
 		stepNameInitialCommit,
 	})
@@ -82,9 +81,9 @@ func TestUpdateFinalizePipelines(t *testing.T) {
 		pipeline *Pipeline
 		want     []string
 	}{
-		{"native", newUpdateFinalizePipeline(), []string{stepNameGoModTidy, stepNameMakeGenerate, stepNameMakeReviewable}},
-		// Upjet generates first: tidy fails until the generated packages exist.
-		{"upjet", newUpjetUpdateFinalizePipeline(), []string{stepNameMakeGenerate, stepNameGoModTidy, stepNameMakeReviewable}},
+		{"native", newUpdateFinalizePipeline(), []string{stepNameGoModTidy, stepNameMakeReviewable}},
+		// No tidy first for upjet: it fails until the generated packages exist.
+		{"upjet", newUpjetUpdateFinalizePipeline(), []string{stepNameMakeReviewable}},
 	}
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {

@@ -8,6 +8,7 @@ import (
 	"io"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 )
 
@@ -54,14 +55,14 @@ type Stage struct {
 	// When limits the stage to some cases. Nil means every case.
 	When func(Case) bool
 	Run  func(*Env) error
-	// Background starts the stage where it is declared and lets the stages
-	// after it run beside it, until one with Join and before the verdict. Such
-	// a stage may share nothing the stages beside it touch, so whatever it reads
-	// is made before it starts. The one exception is a resource only the Join
-	// stage uses beside it, and the Background stage must free that first.
-	Background bool
-	// Join makes the stage wait for every running Background stage first.
-	Join bool
+	// Lane names a group of stages that run in order beside the main lane, the
+	// stages without one. A lane starts when the main lane reaches its first
+	// stage, and the run waits for every lane before the verdict. A lane may
+	// share no directory or cluster with a stage that runs beside it, so
+	// whatever it reads is made before it starts.
+	Lane string
+	// Join is a lane this stage waits for first.
+	Join string
 }
 
 // Plan is what a mode will do with the stages that apply to a case.
@@ -121,77 +122,87 @@ const (
 	VerdictFailed   Verdict = "FAILED"
 )
 
-// outcome is how one stage ended; i is its place in Plan.Run.
-type outcome struct {
-	i       int
-	err     error
-	elapsed time.Duration
-}
-
 // execution is the state of one Execute: the results in declared order, the
-// first stage that failed, and the background stages still running.
+// first stage that failed, and the lanes that have started.
 type execution struct {
-	plan     Plan
-	out      io.Writer
-	results  []StageResult
-	failed   string
-	finished chan outcome
-	running  int
+	plan  Plan
+	env   *Env
+	lanes map[string]chan struct{} // closed when the lane has ended
+
+	mu      sync.Mutex // guards the fields below, which every lane writes
+	out     io.Writer
+	results []StageResult
+	failed  string
 }
 
-func (x *execution) take(o outcome) {
-	s := x.plan.Run[o.i]
-	status, line := StatusPass, fmt.Sprintf("PASS    %-20s %6s", s.Name, o.elapsed.Round(time.Second))
-	if o.err != nil {
-		status, line = StatusFail, fmt.Sprintf("FAIL    %-20s %6s %v", s.Name, o.elapsed.Round(time.Second), o.err)
+// step runs stage i on env, or records that it did not run because a stage in
+// any lane has failed.
+func (x *execution) step(env *Env, i int) {
+	s := x.plan.Run[i]
+	x.mu.Lock()
+	failed := x.failed
+	if failed != "" {
+		fmt.Fprintf(x.out, "NOT-RUN %-20s after %s failed\n", s.Name, failed)
+		x.results[i] = StageResult{Name: s.Name, Status: StatusNotRun}
+	}
+	x.mu.Unlock()
+	if failed != "" {
+		return
+	}
+
+	start := time.Now()
+	err := env.runStage(s)
+	elapsed := time.Since(start)
+
+	x.mu.Lock()
+	defer x.mu.Unlock()
+	status, line := StatusPass, fmt.Sprintf("PASS    %-20s %6s", s.Name, elapsed.Round(time.Second))
+	if err != nil {
+		status, line = StatusFail, fmt.Sprintf("FAIL    %-20s %6s %v", s.Name, elapsed.Round(time.Second), err)
 		if x.failed == "" {
 			x.failed = s.Name
 		}
 	}
 	fmt.Fprintln(x.out, line)
-	x.results[o.i] = StageResult{Name: s.Name, Status: status, Seconds: tenths(o.elapsed)}
+	x.results[i] = StageResult{Name: s.Name, Status: status, Seconds: tenths(elapsed)}
 }
 
-func (x *execution) join() {
-	for ; x.running > 0; x.running-- {
-		x.take(<-x.finished)
-	}
-}
-
-// start runs stage i on its own copy of env, so its log is its own.
-func (x *execution) start(env *Env, i int) {
-	x.running++
-	own := *env
+// start runs every stage of lane in order, on the lane's own copy of env.
+func (x *execution) start(lane string) {
+	done := make(chan struct{})
+	x.lanes[lane] = done
+	own := *x.env
+	own.Lane = lane
 	go func() {
-		start := time.Now()
-		err := own.runStage(x.plan.Run[i])
-		x.finished <- outcome{i, err, time.Since(start)}
+		defer close(done)
+		for i, s := range x.plan.Run {
+			if s.Lane == lane {
+				x.step(&own, i)
+			}
+		}
 	}()
 }
 
-// Execute runs the plan in order and stops at the first failure. A background
-// stage runs beside the stages after it, and its outcome is taken when it is
-// joined. Every stage that did not run is named in the output and in the
-// results, which are in declared order.
+// Execute runs the main lane in order and the other lanes beside it. After the
+// first failure, in any lane, no stage starts. Every stage that did not run is
+// named in the output and in the results, which are in declared order.
 func Execute(p Plan, env *Env, out io.Writer) (Verdict, []StageResult) {
-	x := &execution{plan: p, out: out, results: make([]StageResult, len(p.Run)), finished: make(chan outcome)}
+	x := &execution{plan: p, env: env, lanes: map[string]chan struct{}{}, out: out, results: make([]StageResult, len(p.Run))}
 	for i, s := range p.Run {
-		if s.Join {
-			x.join()
+		if s.Lane != "" {
+			if x.lanes[s.Lane] == nil {
+				x.start(s.Lane)
+			}
+			continue
 		}
-		switch {
-		case x.failed != "":
-			fmt.Fprintf(out, "NOT-RUN %-20s after %s failed\n", s.Name, x.failed)
-			x.results[i] = StageResult{Name: s.Name, Status: StatusNotRun}
-		case s.Background:
-			x.start(env, i)
-		default:
-			start := time.Now()
-			err := env.runStage(s)
-			x.take(outcome{i, err, time.Since(start)})
+		if joined := x.lanes[s.Join]; joined != nil {
+			<-joined
 		}
+		x.step(env, i)
 	}
-	x.join()
+	for _, done := range x.lanes {
+		<-done
+	}
 	var notRun []string
 	var skipped []StageResult
 	for _, s := range p.NotRun {

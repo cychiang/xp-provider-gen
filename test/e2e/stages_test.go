@@ -351,7 +351,7 @@ func TestSameTreeComparesPathsModesAndBytes(t *testing.T) {
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
 			scaffold := func(change func(string) error) *Env {
-				e := &Env{Ctx: t.Context(), Dir: t.TempDir(), log: io.Discard}
+				e := &Env{Ctx: t.Context(), Dir: t.TempDir(), F: &Flavor{GeneratedMsg: "scaffold"}, log: io.Discard}
 				if err := os.WriteFile(filepath.Join(e.Dir, script), []byte("a"), 0o600); err != nil {
 					t.Fatal(err)
 				}
@@ -366,7 +366,14 @@ func TestSameTreeComparesPathsModesAndBytes(t *testing.T) {
 				}
 				return e
 			}
-			err := sameTree(scaffold(func(string) error { return nil }), scaffold(c.change))
+			first := scaffold(func(string) error { return nil })
+			if err := first.appendLine(script, "a later stage's change"); err != nil {
+				t.Fatal(err)
+			}
+			if err := first.commit(userLogicMsg); err != nil {
+				t.Fatal(err)
+			}
+			err := sameTree(first, scaffold(c.change))
 			switch {
 			case c.want == "" && err != nil:
 				t.Fatalf("sameTree = %v, want nil", err)

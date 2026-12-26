@@ -68,8 +68,7 @@ func newInitPipeline(config *core.PluginConfig, providerName string) *Pipeline {
 			NewGitSubmoduleStep(config),
 			NewMakeStep("submodules"),
 			NewGoModTidyStep(),
-			NewMakeStep("generate"),
-			NewMakeStep("reviewable"),
+			NewMakeStep("reviewable"), // starts with generate
 			NewGitCommitStep(config, commitMessage),
 		},
 	}
@@ -133,18 +132,17 @@ func newUpdateFinalizePipeline() *Pipeline {
 	return &Pipeline{
 		steps: []Step{
 			NewStreamingCommandStep("go", "mod", "tidy"),
-			NewStreamingCommandStep("make", "generate"),
-			NewStreamingCommandStep("make", "reviewable"),
+			NewStreamingCommandStep("make", "reviewable"), // starts with generate
 		},
 	}
 }
 
 // newUpjetUpdateFinalizePipeline is newUpdateFinalizePipeline for an upjet
-// provider, and differs only in order: `make generate` runs before `go mod
-// tidy`. cmd/provider imports the API and controller packages that generation
-// produces from the Terraform schema, so tidy fails on a project where they do
-// not exist yet, while the generator itself only needs modules go.mod already
-// requires. Generating first finalizes a never-generated project too, and
+// provider, without the `go mod tidy` before it. cmd/provider imports the API
+// and controller packages that generation produces from the Terraform schema, so
+// tidy fails on a project where they do not exist yet, while the generator
+// itself only needs modules go.mod already requires. `make reviewable` starts
+// with `make generate`, which tidies after it has generated. That finalizes a never-generated project too, and
 // re-generating is not optional on an already-generated one: the generated
 // code must track the upjet version `update` just applied. Generation needs
 // network access (Terraform, the provider schema) and takes minutes on a cold
@@ -153,8 +151,6 @@ func newUpdateFinalizePipeline() *Pipeline {
 func newUpjetUpdateFinalizePipeline() *Pipeline {
 	return &Pipeline{
 		steps: []Step{
-			NewStreamingCommandStep("make", "generate"),
-			NewStreamingCommandStep("go", "mod", "tidy"),
 			NewStreamingCommandStep("make", "reviewable"),
 		},
 	}

@@ -478,10 +478,8 @@ func TestRunUpdate_RunsFinalizeThroughShims(t *testing.T) {
 	if goGet < 0 || tidy < 0 || goGet > tidy {
 		t.Errorf("shim calls = %q, want a go get before go mod tidy", calls)
 	}
-	for _, want := range []string{"make generate", "make reviewable"} {
-		if !slices.Contains(calls, want) {
-			t.Errorf("shim calls = %q, want %q", calls, want)
-		}
+	if want := "make reviewable"; !slices.Contains(calls, want) {
+		t.Errorf("shim calls = %q, want %q", calls, want)
 	}
 	if got := fx.projectVersion(t); got != version.Get().Version {
 		t.Errorf("PROJECT version = %q, want %q stamped", got, version.Get().Version)
