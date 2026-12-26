@@ -14,12 +14,12 @@ git add -A && git commit -m "chore: update provider core"
 
 ```mermaid
 flowchart TD
-    accDescr: update refuses and says why if the tree is not clean, PROJECT is not valid, or the generator is older. Otherwise it rewrites generated files, removes retired ones, bumps go.mod, and runs make generate and make reviewable. If they pass, it leaves the diff uncommitted. If they fail, it prints the commands that undo it.
+    accDescr: update refuses and says why if the tree is not clean, PROJECT is not valid, or the generator is older. Otherwise it rewrites generated files, removes retired ones, bumps go.mod, and runs make reviewable, which starts with make generate. If it passes, it leaves the diff uncommitted. If it fails, it prints the commands that undo it.
     S["update"] --> C{"Clean tree, valid PROJECT,<br/>generator not older?"}
     C -->|No| R["Refuses and<br/>says why"]
     C -->|Yes| F["Rewrites generated files<br/>Removes retired ones"]
     F --> G["Bumps go.mod"]
-    G --> V["Runs make generate<br/>and make reviewable"]
+    G --> V["Runs make reviewable,<br/>which starts with<br/>make generate"]
     V -->|Pass| D["Leaves the diff<br/>uncommitted"]
     V -->|Fail| E["Prints the commands<br/>that undo it"]
 ```
