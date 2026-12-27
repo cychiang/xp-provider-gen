@@ -12,7 +12,7 @@ flowchart TD
 | Workflow | Runs on | What it checks or does |
 |---|---|---|
 | `lint.yml` | Push, pull request | golangci-lint, `gofmt`, `go mod tidy`, and `make check-consistency` |
-| `test.yml` | Push, pull request | Unit tests with coverage. If more than docs changed, also the native e2e in fast mode |
+| `test.yml` | Push, pull request | Unit tests with coverage. On a push that changed more than docs, also the native e2e in fast mode |
 | `build.yml` | Push, pull request | Binaries for each platform, and the Docker image |
 | `security.yml` | Push, pull request | gosec and Trivy. Results go to the **Security** tab |
 | `go-version.yml` | Push, pull request | `make check-go-version` |

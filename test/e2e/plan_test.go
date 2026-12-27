@@ -5,7 +5,6 @@ package main
 import (
 	"bytes"
 	"errors"
-	"io"
 	"slices"
 	"strings"
 	"sync"
@@ -15,8 +14,8 @@ import (
 
 const newestTag = "v0.3.0"
 
-// counting records its name in ran, under a lock because a Background stage
-// runs on its own goroutine.
+// counting records its name in ran, under a lock because a lane runs on
+// its own goroutine.
 var ranMu sync.Mutex
 
 func counting(name string, ran *[]string, err error, needs ...Capability) Stage {
@@ -164,11 +163,15 @@ func stageNames(stages []Stage) []string {
 }
 
 func TestEachFlavorDeclaresItsStagesInPlanOrder(t *testing.T) {
-	const head = "init create-api generate repeat-scaffold user-logic stock-clone stock-e2e update-to-head refuse-old-generator update-noop orphan-removal create-api-refresh create-test publish-plan "
-	const tail = "build-xpkg install-in-kind provider-config mr-ready-synced mr-update drift-corrected mr-delete external-gone"
+	const (
+		stock = "stock-clone stock-e2e "
+		made  = "generate repeat-scaffold user-logic "
+		lanes = "update-to-head refuse-old-generator lane-copies update-noop orphan-removal create-api-refresh create-test publish-plan cluster-up "
+		tail  = "build-xpkg install-in-kind provider-config mr-ready-synced mr-update drift-corrected mr-delete external-gone"
+	)
 	for flavor, want := range map[string]string{
-		nativeName: head + tail,
-		upjetName:  head + "tf-bump provider-starts " + tail,
+		nativeName: "init create-api " + stock + made + lanes + tail,
+		upjetName:  "init create-api " + made + stock + lanes + "tf-bump provider-starts " + tail,
 	} {
 		f, err := flavorFor(flavor)
 		if err != nil {
@@ -182,8 +185,8 @@ func TestEachFlavorDeclaresItsStagesInPlanOrder(t *testing.T) {
 
 func TestFastModeRunsExactlyTheDockerFreeStages(t *testing.T) {
 	for flavor, want := range map[string]string{
-		nativeName: "init create-api generate repeat-scaffold user-logic update-noop orphan-removal create-api-refresh create-test publish-plan",
-		upjetName: "init create-api generate repeat-scaffold user-logic update-noop orphan-removal create-api-refresh create-test publish-plan " +
+		nativeName: "init create-api generate repeat-scaffold user-logic lane-copies update-noop orphan-removal create-api-refresh create-test publish-plan",
+		upjetName: "init create-api generate repeat-scaffold user-logic lane-copies update-noop orphan-removal create-api-refresh create-test publish-plan " +
 			"tf-bump provider-starts",
 	} {
 		t.Run(flavor, func(t *testing.T) {
@@ -214,7 +217,7 @@ func TestEveryFlavorsStagesNeedDockerExactlyWhereTheClusterIsUsed(t *testing.T) 
 				docker = append(docker, s.Name)
 			}
 		}
-		want := "stock-clone stock-e2e build-xpkg install-in-kind provider-config mr-ready-synced mr-update drift-corrected mr-delete external-gone"
+		want := "stock-clone stock-e2e cluster-up build-xpkg install-in-kind provider-config mr-ready-synced mr-update drift-corrected mr-delete external-gone"
 		if got := strings.Join(docker, " "); got != want {
 			t.Errorf("%s stages needing docker\n got %v\nwant %s", flavor, got, want)
 		}
@@ -241,49 +244,54 @@ func TestAPlanWithNothingToRunIsRejected(t *testing.T) {
 	}
 }
 
-func TestABackgroundStageRunsBesideTheStagesAfterItAndIsJoinedAtTheStageThatAsksForIt(t *testing.T) {
-	var mu sync.Mutex
-	var events []string
-	note := func(e string) {
-		mu.Lock()
-		defer mu.Unlock()
-		events = append(events, e)
-	}
-	release := make(chan struct{})
-	stages := []Stage{
-		{Name: "bg", Background: true, Needs: []Capability{CapDocker}, Run: func(*Env) error {
-			note("bg start")
-			select {
-			case <-release:
-			case <-time.After(10 * time.Second):
-				return errors.New("never released: the next stage did not run beside it")
-			}
-			note("bg end")
-			return nil
-		}},
-		{Name: "beside", Run: func(*Env) error {
-			note("beside")
-			close(release)
-			return nil
-		}},
-		{Name: "cluster", Join: true, Run: func(*Env) error {
-			note("cluster")
-			return nil
-		}},
-	}
+const (
+	sideLane    = "side"
+	joinStage   = "joins"
+	besideStage = "beside"
+)
+
+// lanePlan is a full-mode plan of stages on a host with Docker.
+func lanePlan(t *testing.T, stages ...Stage) Plan {
+	t.Helper()
 	plan, err := NewPlan(Case{From: fromHead}, stages, ModeFull, map[Capability]bool{CapDocker: true})
 	if err != nil {
 		t.Fatal(err)
 	}
+	return plan
+}
+
+// inLane puts a stage in a lane.
+func inLane(lane string, s Stage) Stage {
+	s.Lane = lane
+	return s
+}
+
+func TestALaneRunsBesideTheMainOneInItsOwnOrderAndIsJoinedAtTheStageThatAsksForIt(t *testing.T) {
+	var ran []string
+	release := make(chan struct{})
+	waits := Stage{Name: "side-1", Lane: sideLane, Run: func(*Env) error {
+		select {
+		case <-release:
+			return nil
+		case <-time.After(10 * time.Second):
+			return errors.New("never released: the main lane did not run beside it")
+		}
+	}}
+	plan := lanePlan(t,
+		waits,
+		inLane(sideLane, counting("side-2", &ran, nil)),
+		Stage{Name: besideStage, Run: func(*Env) error { close(release); return nil }},
+		Stage{Name: joinStage, Join: sideLane, Run: counting(joinStage, &ran, nil).Run},
+	)
 	var out bytes.Buffer
 	verdict, results := Execute(plan, &Env{}, &out)
 	if verdict != VerdictComplete {
 		t.Fatalf("verdict %s:\n%s", verdict, out.String())
 	}
-	if got := strings.Join(events, ","); !strings.HasSuffix(got, "bg end,cluster") {
-		t.Errorf("events %s: the stage that joins did not wait for the background one", got)
+	if got := strings.Join(ran, ","); got != "side-2,joins" {
+		t.Errorf("ran %s: the stage that joins did not wait for the whole lane", got)
 	}
-	if got := strings.Join(stageNamesOf(results), " "); got != "bg beside cluster" {
+	if got := strings.Join(stageNamesOf(results), " "); got != "side-1 side-2 beside joins" {
 		t.Errorf("results are in the order %s, want the declared one", got)
 	}
 }
@@ -296,55 +304,72 @@ func stageNamesOf(results []StageResult) []string {
 	return names
 }
 
-func TestABackgroundFailureFailsTheRunAndStopsTheStagesAfterTheJoin(t *testing.T) {
-	var ran []string
-	bg := counting("bg", &ran, errors.New("boom"))
-	bg.Background = true
-	join := counting("cluster", &ran, nil)
-	join.Join = true
-	stages := []Stage{bg, counting("beside", &ran, nil), join}
-	plan, err := NewPlan(Case{From: fromHead}, stages, ModeFull, map[Capability]bool{CapDocker: true})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var out bytes.Buffer
-	verdict, results := Execute(plan, &Env{}, &out)
-	if verdict != VerdictFailed {
-		t.Fatalf("verdict %s, want FAILED:\n%s", verdict, out.String())
-	}
-	want := []Status{StatusFail, StatusPass, StatusNotRun}
-	for i, r := range results {
-		if r.Status != want[i] {
-			t.Errorf("stage %s is %s, want %s", r.Name, r.Status, want[i])
-		}
-	}
-	if slices.Contains(ran, "cluster") {
-		t.Errorf("the stage after the failed background one ran: %v", ran)
-	}
-	if !strings.Contains(out.String(), "VERDICT FAILED at bg") {
-		t.Errorf("output lacks the failed stage:\n%s", out.String())
+// TestAFailureInAnyLaneFailsTheRunAndStartsNothingAfterIt also runs a lane
+// nothing joins: its failure must reach the verdict too.
+func TestAFailureInAnyLaneFailsTheRunAndStartsNothingAfterIt(t *testing.T) {
+	boom := errors.New("boom")
+	for _, tt := range []struct {
+		name, join   string
+		side, beside error
+		failedAt     string
+		notRun       []string
+	}{
+		{"joined lane", sideLane, boom, nil, sideLane, []string{"side-next", joinStage}},
+		{"lane nothing joins", "", boom, nil, sideLane, []string{"side-next"}},
+		{"main lane", sideLane, nil, boom, besideStage, []string{joinStage}},
+	} {
+		t.Run(tt.name, func(t *testing.T) {
+			var ran []string
+			joins := counting(joinStage, &ran, nil)
+			joins.Join = tt.join
+			plan := lanePlan(t,
+				inLane(sideLane, counting(sideLane, &ran, tt.side)),
+				inLane(sideLane, counting("side-next", &ran, nil)),
+				counting(besideStage, &ran, tt.beside),
+				joins,
+			)
+			var out bytes.Buffer
+			verdict, results := Execute(plan, &Env{}, &out)
+			if verdict != VerdictFailed || !strings.Contains(out.String(), "VERDICT FAILED at "+tt.failedAt) {
+				t.Fatalf("verdict %s, want FAILED at %s:\n%s", verdict, tt.failedAt, out.String())
+			}
+			for _, r := range results {
+				if slices.Contains(tt.notRun, r.Name) && (r.Status != StatusNotRun || slices.Contains(ran, r.Name)) {
+					t.Errorf("stage %s is %s, want it not run", r.Name, r.Status)
+				}
+			}
+		})
 	}
 }
 
-func TestAForegroundFailureStillWaitsForTheBackgroundStageAndReportsIt(t *testing.T) {
-	var ran []string
-	bg := counting("bg", &ran, nil)
-	bg.Background = true
-	join := counting("cluster", &ran, nil)
-	join.Join = true
-	stages := []Stage{bg, counting("beside", &ran, errors.New("boom")), join}
-	plan, err := NewPlan(Case{From: fromHead}, stages, ModeFull, map[Capability]bool{CapDocker: true})
-	if err != nil {
+func TestAMainLaneFailureStillWaitsForTheOtherLanes(t *testing.T) {
+	started, failed := make(chan struct{}), make(chan struct{})
+	plan := lanePlan(t,
+		Stage{Name: sideLane, Lane: sideLane, Run: func(*Env) error {
+			close(started)
+			<-failed
+			time.Sleep(50 * time.Millisecond)
+			return nil
+		}},
+		Stage{Name: besideStage, Run: func(*Env) error {
+			<-started
+			close(failed)
+			return errors.New("boom")
+		}},
+	)
+	verdict, results := Execute(plan, &Env{}, &bytes.Buffer{})
+	if verdict != VerdictFailed || results[0].Status != StatusPass {
+		t.Errorf("verdict %s with the side lane %q, want FAILED and pass", verdict, results[0].Status)
+	}
+}
+
+func TestLaneStagesRunInTheLanesOwnCopy(t *testing.T) {
+	var dir string
+	e := &Env{Work: "/work", Dir: "/work/provider", Lane: laneUpdates}
+	if err := inLaneCopy(func(own *Env) error { dir = own.Dir; return nil })(e); err != nil {
 		t.Fatal(err)
 	}
-	verdict, results := Execute(plan, &Env{}, io.Discard)
-	if verdict != VerdictFailed {
-		t.Fatalf("verdict %s, want FAILED", verdict)
-	}
-	want := []Status{StatusPass, StatusFail, StatusNotRun}
-	for i, r := range results {
-		if r.Status != want[i] {
-			t.Errorf("stage %s is %s, want %s", r.Name, r.Status, want[i])
-		}
+	if dir != e.laneCopy(laneUpdates) || e.Dir != "/work/provider" {
+		t.Errorf("the stage ran in %s and left Dir at %s", dir, e.Dir)
 	}
 }

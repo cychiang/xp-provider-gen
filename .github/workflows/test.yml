@@ -10,8 +10,10 @@ on:
     branches: [ main, develop ]
 
 jobs:
+  # Only a push needs this: the native e2e below does not run on pull requests.
   changes:
     name: Detect Changes
+    if: github.event_name == 'push'
     runs-on: ubuntu-latest
     outputs:
       source: ${{ steps.changes.outputs.source }}
@@ -24,13 +26,7 @@ jobs:
     - name: Check for source code changes
       id: changes
       run: |
-        if [ "${{ github.event_name }}" = "push" ]; then
-          # For push events, check changes in the last commit
-          CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
-        else
-          # For PR events, check changes against base branch
-          CHANGED_FILES=$(git diff --name-only origin/${{ github.base_ref }}...HEAD)
-        fi
+        CHANGED_FILES=$(git diff --name-only HEAD~1 HEAD)
 
         echo "Changed files: $CHANGED_FILES"
 
@@ -47,7 +43,6 @@ jobs:
   test:
     name: Run Tests
     runs-on: ubuntu-latest
-    needs: changes
 
     steps:
     - name: Checkout code
@@ -81,7 +76,7 @@ jobs:
   e2e-native:
     name: E2E (native)
     runs-on: ubuntu-latest
-    needs: [changes, test]
+    needs: changes
     if: needs.changes.outputs.source == 'true'
 
     steps:
@@ -92,6 +87,11 @@ jobs:
       uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
       with:
         go-version-file: go.mod
+        # The same files as in e2e-native-full.yml, so that a push to main fills
+        # the cache a pull request reads.
+        cache-dependency-path: |
+          go.sum
+          pkg/versions/dependencies.yaml
 
     - name: Configure git identity for generated commits
       run: |
@@ -100,9 +100,9 @@ jobs:
 
     # Fast mode runs the native stages that need no cluster (init, create api,
     # generate, user logic, update, create api refresh) and ends in
-    # VERDICT PARTIAL naming each stage it did not run. The cluster stages are
-    # minutes of Docker time that does not belong on every PR; they run weekly,
-    # and on every PR that changes a non-doc file, in e2e-native-full.yml.
+    # VERDICT PARTIAL naming each stage it did not run. It runs on a push only.
+    # On a pull request that changes a non-doc file, e2e-native-full.yml runs
+    # these same stages and the cluster ones, so this job would repeat them.
     - name: Run native E2E stages (fast mode, cluster stages not run)
       run: make e2e-native E2E_ARGS="--mode=fast --logs=${{ runner.temp }}/e2e-logs"
 

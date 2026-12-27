@@ -190,13 +190,15 @@ func absolute(root, p string) string {
 	return filepath.Join(root, p)
 }
 
-// cleanup deletes this run's cluster whatever the verdict, even after an
+// cleanup deletes this run's clusters whatever the verdict, even after an
 // interrupt. The work directory goes too unless a stage failed, when it stays
 // for inspection.
 func (e *Env) cleanup(usedCluster, remove bool) {
 	e.Ctx, e.log = context.Background(), os.Stderr
 	if usedCluster {
-		_, _ = e.exec(e.Work, "", e.tool("kind"), "delete", "cluster", "--name", e.Cluster)
+		for _, name := range []string{e.Cluster, e.stockCluster()} {
+			_, _ = e.exec(e.Work, "", e.tool("kind"), "delete", "cluster", "--name", name)
+		}
 	}
 	if remove {
 		_ = os.RemoveAll(e.Work)

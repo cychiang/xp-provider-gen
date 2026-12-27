@@ -23,8 +23,8 @@ make coverage     # writes coverage/coverage.html
 
 ## End-to-end tests
 
-The program in `test/e2e` scaffolds a provider and runs a list of stages on it. It stops at the
-first stage that fails, and it never skips a stage silently.
+The program in `test/e2e` scaffolds a provider and runs a list of stages on it. After the first
+failure it starts no other stage, and it never skips a stage silently.
 
 ```bash
 make e2e-native                                  # full run, needs Docker
@@ -36,14 +36,20 @@ make e2e-native E2E_ARGS=--report=report.json    # also write the result as JSON
 
 ```mermaid
 flowchart TD
-    accDescr: The stages run in this order: init, create-api, and generate, then repeat-scaffold, user-logic, stock-e2e, then update, orphan, create-test, and publish-plan, then build and install on kind, and last create, change, and delete a resource.
-    A["init, create-api,<br/>generate"] --> B["repeat-scaffold<br/>same commands,<br/>same files"]
-    B --> C["user-logic<br/>add a working API"]
-    C --> K["stock-e2e<br/>the untouched scaffold's<br/>own make e2e"]
-    K --> D["update, orphan, create-test,<br/>and publish-plan stages"]
-    D --> E["Build, then install<br/>on kind"]
+    accDescr: The main lane runs init, create-api, generate, and user-logic, then builds the provider, installs it on kind, and creates, changes, and deletes a resource. Beside it run repeat-scaffold, stock-e2e, the update stages, and cluster-up, which install waits for.
+    A["init, create-api,<br/>generate"] --> C["user-logic<br/>add a working API"]
+    A --> B["repeat-scaffold<br/>same commands,<br/>same files"]
+    A --> K["stock-e2e<br/>the untouched scaffold's<br/>own make e2e"]
+    C --> E["Build, then install<br/>on kind"]
+    C --> D["update, orphan, create-test,<br/>and publish-plan stages"]
+    C --> U["cluster-up"]
+    U --> E
     E --> F["Create, change,<br/>and delete a resource"]
 ```
+
+Stages in different branches run at the same time, each in its own directory. A full run therefore
+has two kind clusters at once, one for `stock-e2e` and one for the stages that install the
+provider. For upjet, `stock-e2e` starts after `user-logic`.
 
 `repeat-scaffold` runs the scaffold commands again in a second directory. The two commits must
 have the same paths, modes, and bytes, generated code included. If this stage fails, look for a
@@ -81,8 +87,8 @@ prints the path.
 | `--overlay=<dir>` | The files that `user-logic` adds. The default is `test/e2e/testdata/<flavor>`. |
 | `--bin=<path>` | The generator to test. The default is `bin/xp-provider-gen`. |
 
-Runs can go in parallel. Each has its own directory, kind cluster, and `KUBECONFIG`, and deletes
-its cluster at the end.
+Runs can go in parallel. Each has its own directory, kind clusters, and `KUBECONFIG`, and deletes
+its clusters at the end.
 
 ### Read an upgrade run
 

@@ -84,6 +84,7 @@ type Env struct {
 	Logs       string
 	Kubeconfig string
 	Cluster    string
+	Lane       string // the lane whose stage this is; empty in the main lane
 	log        io.Writer
 }
 
@@ -101,7 +102,9 @@ func (e *Env) runStage(s Stage) error {
 }
 
 // exec runs a command with GOTOOLCHAIN unset, whatever the caller's
-// environment holds.
+// environment holds. Cgo is off and paths are trimmed for every go command, as
+// in the scaffold's own build, because a package compiled either way is not
+// reused for the other.
 func (e *Env) exec(dir, stdin, name string, args ...string) (string, error) {
 	return e.execEnv(nil, dir, stdin, name, args...)
 }
@@ -116,7 +119,14 @@ func (e *Env) execEnv(extra []string, dir, stdin, name string, args ...string) (
 	cmd.WaitDelay = killGrace
 	unsetToolchain := func(kv string) bool { return strings.HasPrefix(kv, "GOTOOLCHAIN=") }
 	cmd.Env = append(slices.DeleteFunc(os.Environ(), unsetToolchain),
-		"KUBECONFIG="+e.Kubeconfig, "KIND_CLUSTER_NAME="+e.Cluster)
+		"KUBECONFIG="+e.Kubeconfig, "KIND_CLUSTER_NAME="+e.Cluster, "CGO_ENABLED=0", "GOFLAGS=-trimpath")
+	if e.Lane != "" {
+		tmp, err := e.laneTmp()
+		if err != nil {
+			return "", err
+		}
+		cmd.Env = append(cmd.Env, "TMPDIR="+tmp, "HELM_CACHE_HOME="+tmp, "HELM_CONFIG_HOME="+tmp, "HELM_DATA_HOME="+tmp)
+	}
 	cmd.Env = append(cmd.Env, extra...)
 	if stdin != "" {
 		cmd.Stdin = strings.NewReader(stdin)
@@ -133,6 +143,13 @@ func (e *Env) execEnv(extra []string, dir, stdin, name string, args ...string) (
 		return out, fmt.Errorf("running %s %s: %w", name, strings.Join(args, " "), err)
 	}
 	return out, nil
+}
+
+// laneTmp is a temporary directory of the lane's own. golangci-lint allows one
+// run per TMPDIR, and helm rewrites its repository files in place.
+func (e *Env) laneTmp() (string, error) {
+	dir := filepath.Join(e.Work, "tmp-"+e.Lane)
+	return dir, os.MkdirAll(dir, 0o750)
 }
 
 func (e *Env) gen(args ...string) (string, error) { return e.exec(e.Dir, "", e.Gen, args...) }
@@ -154,13 +171,17 @@ func (e *Env) kubectl(stdin string, args ...string) (string, error) {
 	return e.exec(e.Dir, stdin, e.tool("kubectl"), args...)
 }
 
-// tool finds a binary the provider's own build downloaded, else the PATH one.
+// tool finds a binary that the build of the provider, or of a lane's copy of
+// it, downloaded, else the PATH one. The build makes a tool executable once it
+// is complete, so one that is not is still being downloaded.
 func (e *Env) tool(name string) string {
-	m, _ := filepath.Glob(filepath.Join(e.Dir, ".cache/tools/*", name+"-*"))
-	if len(m) == 0 {
-		return name
+	m, _ := filepath.Glob(filepath.Join(e.Work, "*", ".cache/tools/*", name+"-*"))
+	for _, path := range m {
+		if info, err := os.Stat(path); err == nil && info.Mode()&0o111 != 0 {
+			return path
+		}
 	}
-	return m[0]
+	return name
 }
 
 func (e *Env) path(rel string) string { return filepath.Join(e.Dir, rel) }
@@ -364,6 +385,7 @@ var nativeFlavor = &Flavor{
 	TestKind:       widgetKind,
 	ToolProbe:      widgetWiring,
 	UserProbe:      widgetExternal,
+	GeneratedMsg:   initialCommitMsg,
 	StockMsg:       initialCommitMsg,
 	ToolOwned: []string{
 		"apis/register.go", "internal/controller/register.go", providerMain,
@@ -473,15 +495,15 @@ func stageCreateAPI(e *Env) error {
 	return nil
 }
 
-// stageGenerate runs the scaffold's own generate, with reviewable on top for
-// head. A release's reviewable lints and tests an old scaffold, which says
+// stageGenerate runs the scaffold's own generate, as the first part of
+// reviewable for head. A release's reviewable lints and tests an old scaffold, which says
 // nothing about this build. The stages after it need only the generated files.
 func stageGenerate(e *Env) error {
-	targets := []string{"submodules", targetGenerate}
-	if !e.Case.Release() {
-		targets = append(targets, "reviewable")
+	target := "reviewable" // starts with generate
+	if e.Case.Release() {
+		target = targetGenerate
 	}
-	if err := e.make(targets...); err != nil {
+	if err := e.make("submodules", target); err != nil {
 		return err
 	}
 	for _, kind := range []string{"widget", "gadget"} {
@@ -528,10 +550,24 @@ func stageRepeatScaffold(e *Env) error {
 	return sameTree(e, &again)
 }
 
-// sameTree compares the trees two scaffolds committed.
+// commitNamed is the newest commit whose message holds subject.
+func (e *Env) commitNamed(subject string) (string, error) {
+	rev, err := e.git("log", "--format=%H", "--fixed-strings", "--grep="+subject, "-n1")
+	if err == nil && rev == "" {
+		err = fmt.Errorf("no commit is named %q", subject)
+	}
+	return rev, err
+}
+
+// sameTree compares the trees two scaffolds committed. The first one has moved
+// on by the time the second is made, so its commit is looked up by name.
 func sameTree(e, again *Env) error {
 	const listTree = "ls-tree"
-	first, err := e.git(listTree, "-r", "HEAD")
+	rev, err := e.commitNamed(e.F.GeneratedMsg)
+	if err != nil {
+		return err
+	}
+	first, err := e.git(listTree, "-r", rev)
 	if err != nil {
 		return err
 	}
@@ -857,14 +893,37 @@ func (e *Env) refreshKeepsUserEdits(create []string) error {
 // stock returns the clone stageStockClone makes and stageStockE2E runs in.
 func (e *Env) stock() string { return filepath.Join(e.Work, "stock") }
 
+// stockCluster is the kind cluster stock-e2e uses.
+func (e *Env) stockCluster() string { return e.Cluster + "-stock" }
+
+// laneCopy is the copy of the provider that lane works in.
+func (e *Env) laneCopy(lane string) string { return filepath.Join(e.Work, "copy-"+lane) }
+
+// stageLaneCopies copies the provider, with the tools and caches its build has
+// downloaded, once for each lane that runs beside the main one from here on.
+func stageLaneCopies(e *Env) error {
+	for _, lane := range []string{laneUpdates, laneCluster} {
+		if _, err := e.exec(e.Work, "", "cp", "-Rp", e.Dir, e.laneCopy(lane)); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+// inLaneCopy runs a stage in its lane's copy of the provider.
+func inLaneCopy(run func(*Env) error) func(*Env) error {
+	return func(e *Env) error {
+		own := *e
+		own.Dir = e.laneCopy(e.Lane)
+		return run(&own)
+	}
+}
+
 // stageStockClone checks out the flavor's stock commit into a clone of its own
 // before stock-e2e starts, because stock-e2e runs beside stages that change
 // the provider directory.
 func stageStockClone(e *Env) error {
-	rev, err := e.git("log", "--format=%H", "--fixed-strings", "--grep="+e.F.StockMsg, "-n1")
-	if err == nil && rev == "" {
-		err = fmt.Errorf("no commit is named %q", e.F.StockMsg)
-	}
+	rev, err := e.commitNamed(e.F.StockMsg)
 	if err != nil {
 		return err
 	}
@@ -888,11 +947,11 @@ func stageStockClone(e *Env) error {
 // The scaffold ships neither: 01-update.yaml.tmpl emits `try:` inside `if .Root`,
 // so two annotated roots in one run render a duplicate key. mr-update covers updates.
 //
-// It brings up the run's one kind cluster, KIND_CLUSTER_NAME, which install-in-kind
-// brings up again: the stage that joins it, install-in-kind, starts on none
-// because e2e-clean below deletes it.
+// It runs beside the stages that deploy to the run's main cluster, so it has a
+// cluster and a kubeconfig of its own.
 func stageStockE2E(e *Env) error {
 	stock := e.stock()
+	e.Cluster, e.Kubeconfig = e.stockCluster(), filepath.Join(e.Work, "stock.kubeconfig")
 	defer func() { _, _ = e.makeIn(stock, "e2e-clean") }()
 	if _, err := e.makeIn(stock, "submodules"); err != nil {
 		return err
@@ -961,13 +1020,19 @@ spec:
               args: ["--debug", "` + pollArg + `"]
 `
 
+// stageClusterUp makes the cluster install-in-kind deploys to, and waits until
+// Crossplane runs in it, while the main lane still builds the provider.
+func stageClusterUp(e *Env) error {
+	return e.make("controlplane.down", "controlplane.up", "local.xpkg.init")
+}
+
 func stageInstallInKind(e *Env) error {
 	drc := filepath.Join(e.Work, "runtimeconfig.yaml")
 	if err := os.WriteFile(drc, []byte(pollRuntimeConfig), 0o600); err != nil {
 		return err
 	}
 	deploy := "local.xpkg.deploy.provider." + provider
-	if err := e.make("DRC_FILE="+drc, "controlplane.down", "controlplane.up", deploy); err != nil {
+	if err := e.make("DRC_FILE="+drc, deploy); err != nil {
 		return err
 	}
 	if _, err := e.kubectl("", "wait", "provider.pkg", provider, "--for=condition=Healthy", "--timeout=300s"); err != nil {

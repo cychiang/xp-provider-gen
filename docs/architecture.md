@@ -69,10 +69,11 @@ succeeds leaves a clean tree.
 
 | Flavor | `init` | `create api` |
 |---|---|---|
-| Native | git, submodule, tidy, generate, reviewable, commit | generate, commit |
+| Native | git, submodule, tidy, reviewable, commit | generate, commit |
 | Upjet | git, submodule, `go mod download`, commit | commit |
 
-Upjet does less because its project does not compile until the author runs `make generate`.
+`make reviewable` starts with `make generate`, so no step runs `make generate` before it. Upjet does
+less because its project does not compile until the author runs `make generate`.
 
 ## 5. Validation and versions
 
@@ -116,12 +117,12 @@ flowchart TD
 
 ```mermaid
 flowchart TD
-    accDescr: update checks the PROJECT layout, the clean tree, the flavor, and the generator version. It renders everything in memory, applies it, removes orphans, raises the go directive and bumps dependencies, runs generate, tidy, and reviewable, and stamps the version into PROJECT.
+    accDescr: update checks the PROJECT layout, the clean tree, the flavor, and the generator version. It renders everything in memory, applies it, removes orphans, raises the go directive and bumps dependencies, runs reviewable, which starts with generate, and stamps the version into PROJECT.
     P["Check PROJECT layout,<br/>clean tree, flavor,<br/>generator version"] --> R["Render everything<br/>in memory"]
     R --> A["Apply"]
     A --> O["Remove orphans"]
     O --> G["Raise the go directive,<br/>bump dependencies"]
-    G --> F["Generate, tidy,<br/>reviewable"]
+    G --> F["Reviewable, which<br/>starts with generate"]
     F --> S["Stamp the version<br/>into PROJECT"]
 ```
 
@@ -138,8 +139,8 @@ flowchart TD
 - **An orphan** is tracked by git, has the header, and is no longer rendered.
 - **`go.mod` changes in two ways only.** The `go` directive goes up if it is lower, and the pinned
   dependencies move to the manifest's versions.
-- **The order of the last steps differs.** Native tidies first. Upjet generates first, because tidy
-  cannot resolve packages that do not exist yet.
+- **The last steps differ.** Native runs `go mod tidy` and then `make reviewable`. Upjet runs only
+  `make reviewable`, because tidy cannot resolve packages that `make generate` has not written yet.
 - **`update` does not commit**, so the author reviews one diff.
 
 ## 8. Seams (the modular layout)

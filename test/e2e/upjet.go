@@ -25,6 +25,7 @@ const (
 	crossplaneNS      = "crossplane-system"
 	providerConfigYML = "examples/providerconfig/providerconfig.yaml"
 	clientsGo         = "internal/clients/clients.go"
+	generatedMsg      = "Generate provider"
 	configLine        = "ps.Configuration = creds"
 	startupWatchdog   = 15 * time.Second
 	unreachableAPI    = "Cannot create controller manager"
@@ -72,13 +73,14 @@ var upjetFlavor = &Flavor{
 	},
 	Init: slices.Concat(commonInit,
 		[]string{"--upjet", "--terraform-provider=" + tfProvider, "--terraform-provider-version=" + tfFrom}),
-	CreateAPI: upjetCreateAPI,
-	Kinds:     []string{probeKind, configMapKind},
-	ProbeKind: probeKind,
-	TestKind:  configMapKind,
-	ToolProbe: configZZ,
-	UserProbe: probeConfig,
-	StockMsg:  userLogicMsg,
+	CreateAPI:    upjetCreateAPI,
+	Kinds:        []string{probeKind, configMapKind},
+	ProbeKind:    probeKind,
+	TestKind:     configMapKind,
+	ToolProbe:    configZZ,
+	UserProbe:    probeConfig,
+	GeneratedMsg: generatedMsg,
+	StockMsg:     userLogicMsg,
 	ToolOwned: []string{
 		configProvider, configZZ, makeFragment, ownershipDoc, providerMain, "internal/clients/resolve.go",
 	},
@@ -193,7 +195,7 @@ func stageUpjetGenerate(e *Env) error {
 	if err := e.assertOwnership(); err != nil {
 		return err
 	}
-	return e.commit("Generate provider")
+	return e.commit(generatedMsg)
 }
 
 func (e *Env) assertUpjetGenerated(kinds []string) error {
