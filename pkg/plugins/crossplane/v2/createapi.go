@@ -182,6 +182,10 @@ func checkCreateAPI(
 			fmt.Errorf("resource domain is required - ensure project is properly initialized"))
 	}
 
+	if err := checkKindIsNew(cfg, res); err != nil {
+		return projectMeta{}, validation.CreateAPIError("resource validation", err)
+	}
+
 	if meta.Flavor == core.FlavorUpjet {
 		if o.terraformResource == "" {
 			return projectMeta{}, validation.CreateAPIError("missing flag",
@@ -194,6 +198,24 @@ func checkCreateAPI(
 	}
 
 	return meta, nil
+}
+
+// checkKindIsNew refuses a kind name that another group or version already uses.
+// A kind's folder is named after the lowercase kind alone, so the second kind
+// would replace the first one's files. The same group, version and kind passes:
+// that run refreshes the kind.
+func checkKindIsNew(cfg config.Config, res *resource.Resource) error {
+	resources, err := cfg.GetResources()
+	if err != nil {
+		return fmt.Errorf("reading project resources: %w", err)
+	}
+	for _, have := range resources {
+		if strings.EqualFold(have.Kind, res.Kind) && !have.IsEqualTo(res.GVK) {
+			return fmt.Errorf("this provider already has the kind %s in %s/%s, and a kind name can be used only once",
+				have.Kind, have.Group, have.Version)
+		}
+	}
+	return nil
 }
 
 // requireInitCommit refuses a git repository that has no commit in the working

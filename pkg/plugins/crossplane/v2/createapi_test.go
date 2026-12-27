@@ -125,6 +125,45 @@ func createAPICheck(t *testing.T, fl createAPIFlavor) error {
 	return err
 }
 
+// TestCreateAPIRefusesUsedKindName pins that a kind name an earlier create api
+// used for another group or version is refused before anything is written, and
+// that the same group, version and kind still refreshes.
+func TestCreateAPIRefusesUsedKindName(t *testing.T) {
+	const otherGroup = "archive"
+	for _, fl := range []createAPIFlavor{createAPINative, createAPIUpjet} {
+		for _, tt := range []struct {
+			name    string
+			have    resource.GVK
+			refused bool
+		}{
+			{"other group", resource.GVK{Group: otherGroup, Version: updateTestVersion, Kind: fl.kind}, true},
+			{"other version", resource.GVK{Group: fl.group, Version: "v1beta1", Kind: fl.kind}, true},
+			{"other case", resource.GVK{Group: otherGroup, Version: updateTestVersion, Kind: strings.ToUpper(fl.kind)}, true},
+			{"other kind", resource.GVK{Group: otherGroup, Version: updateTestVersion, Kind: "Vault"}, false},
+			{"same kind again", resource.GVK{Group: fl.group, Version: updateTestVersion, Kind: fl.kind}, false},
+		} {
+			t.Run(string(fl.flavor)+" "+tt.name, func(t *testing.T) {
+				cfg, res, o := createAPIPrepared(t, fl)
+				tt.have.Domain = testDomain
+				if err := cfg.AddResource(resource.Resource{GVK: tt.have}); err != nil {
+					t.Fatalf("AddResource: %v", err)
+				}
+				_, err := checkCreateAPI(t.Context(), cfg, res, o)
+				if !tt.refused {
+					if err != nil {
+						t.Fatalf("checkCreateAPI: %v", err)
+					}
+					return
+				}
+				if want := tt.have.Kind + " in " + tt.have.Group + "/" + tt.have.Version; err == nil ||
+					!strings.Contains(err.Error(), want) {
+					t.Fatalf("got error %v, want one naming %q", err, want)
+				}
+			})
+		}
+	}
+}
+
 func readFile(t *testing.T, fs afero.Fs, path string) string {
 	t.Helper()
 	b, err := afero.ReadFile(fs, path)

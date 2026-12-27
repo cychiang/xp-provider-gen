@@ -70,6 +70,7 @@ var (
 	}
 
 	createAPIHints = []hintRule{
+		{"already has the kind", []string{"Choose another kind name (e.g., StorageBucket)"}},
 		{"group", []string{"Group should be lowercase with hyphens (e.g., compute, storage)"}},
 		{"version", []string{"Version should follow Kubernetes format (e.g., v1alpha1, v1beta1)"}},
 		{"kind", []string{"Kind should be PascalCase (e.g., Instance, Bucket)"}},
