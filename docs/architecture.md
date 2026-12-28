@@ -77,8 +77,9 @@ less because its project does not compile until the author runs `make generate`.
 
 ## 5. Validation and versions
 
-Validation applies the Kubernetes naming rules and says how to fix a bad value. `update` validates
-PROJECT again, because a person may have edited it.
+Validation applies the Kubernetes naming rules and says how to fix a bad value. `create api` also
+refuses a kind name that another group or version already uses, because a kind's folder is named
+after the kind alone. `update` validates PROJECT again, because a person may have edited it.
 
 `pkg/versions/dependencies.yaml` is the only source of a generated provider's versions. Templates
 render it, Renovate tracks it, and `update` applies it.

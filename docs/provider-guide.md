@@ -26,8 +26,8 @@ xp-provider-gen create api --group=compute --version=v1alpha1 --kind=Instance
 ```
 
 `--domain` and `--repo` are required. `init` creates the project, adds the `crossplane/build`
-submodule, generates code, runs `make reviewable`, and commits. `create api` adds a kind. Both leave
-a clean working tree.
+submodule, generates code, runs `make reviewable`, and commits. `create api` adds a kind, whose name
+must be [new in the provider](add-a-resource.md#limits). Both leave a clean working tree.
 
 ### Commits while you scaffold
 

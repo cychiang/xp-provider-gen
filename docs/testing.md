@@ -32,6 +32,7 @@ make e2e-upjet                                   # full run, needs Docker and ne
 make e2e-native E2E_ARGS=--mode=fast             # only the stages that need no Docker
 make e2e-native E2E_ARGS=--from=latest           # upgrade from the newest release
 make e2e-native E2E_ARGS=--report=report.json    # also write the result as JSON
+make e2e-upjet E2E_ARGS="--mode=fast --logs=/tmp/logs"  # more than one flag needs quotes
 ```
 
 ```mermaid
@@ -70,10 +71,10 @@ runs only with `--from`.
 |---|---|---|
 | `COMPLETE` | Every stage passed. | 0 |
 | `PARTIAL` | Fast mode left out the Docker stages, and the line names them. | 0 |
-| `FAILED` | A stage failed. Later stages print `NOT-RUN`. | 1 |
+| `FAILED` | A stage failed. Each stage that had not started prints `NOT-RUN`. | 1 |
 
-A full run without Docker exits 1 before the first stage. A failed run keeps its work directory and
-prints the path.
+A full run without Docker exits 1 before the first stage. `make` turns each exit code 1 into 2. A
+failed run keeps its work directory and prints the path.
 
 ### Flags
 
@@ -81,14 +82,16 @@ prints the path.
 |---|---|
 | `--flavor=native\|upjet` | The flavor. `make` sets it. |
 | `--mode=full\|fast` | The default is `full`. |
-| `--from=head\|latest\|<tag>` | The generator that runs `init` and `create api`. The default is `head`, your build. `latest` needs `gh`. |
+| `--from=head\|latest\|<tag>` | The generator that runs `init` and `create api`. The default is `head`, your build. `latest` and a tag need `gh`. |
 | `--report=<file>` | Writes the result as JSON. |
 | `--logs=<dir>` | Where the stage logs go. The default is a new temporary directory. |
 | `--overlay=<dir>` | The files that `user-logic` adds. The default is `test/e2e/testdata/<flavor>`. |
 | `--bin=<path>` | The generator to test. The default is `bin/xp-provider-gen`. |
 
-Runs can go in parallel. Each has its own directory, kind clusters, and `KUBECONFIG`, and deletes
-its clusters at the end.
+Runs can go in parallel if you give each its own `TMPDIR`. Otherwise one can fail with
+`parallel golangci-lint is running`, because golangci-lint allows one run for each temporary
+directory. Each run has its own work directory, kind clusters, and `KUBECONFIG`, and deletes its
+clusters at the end.
 
 ### Read an upgrade run
 

@@ -73,6 +73,7 @@ xp-provider-gen version
 | A generator older than the project | Install the newer generator |
 | A working tree that is not clean | Commit or stash |
 | A PROJECT layout or flavor | This is not a provider that the tool scaffolded, or PROJECT was edited. Restore it |
+| A kind that the provider already has in another group or version | Choose another kind name. v0.5.0 and older do not refuse it. On native, the second kind then replaces the wiring of the first. On upjet, it gets no configuration |
 | No commit in the repository | `init` did not finish. Fix the cause and run `init` in an empty directory |
 
 If `create api` warns that it kept a register file, that file has lost its header. Delete the

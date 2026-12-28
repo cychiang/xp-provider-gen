@@ -46,7 +46,8 @@ xp-provider-gen create api --group=core --version=v1alpha1 --kind=ConfigMap \
 ```
 
 This command writes `config/configmap/config.go`, where you set the kind's API group and external
-name. It also adds the resource to `config/zz_resources.go`. Repeat it for each resource.
+name. It also adds the resource to `config/zz_resources.go`. Repeat it for each resource,
+with [a new kind name](add-a-resource.md#limits) each time.
 
 ## 3. Generate
 
@@ -78,7 +79,7 @@ both:
 
 The API group of a namespaced resource has an extra `m`. For the domain `example.com`, it is
 `core.example.m.com`. Credentials come from a Secret, a file, or an environment
-variable. A namespaced `ProviderConfig` reads only a Secret in the resource's own namespace. The
+variable. The Secret of a namespaced `ProviderConfig` must be in the resource's own namespace. The
 two cluster-scoped kinds can name a Secret in any namespace.
 `examples/providerconfig/providerconfig.yaml` has a `ProviderConfig` for each scope.
 
