@@ -21,7 +21,9 @@ import (
 	"context"
 	"fmt"
 	"io"
+	"os"
 	"os/exec"
+	"slices"
 	"strings"
 )
 
@@ -42,11 +44,17 @@ func checkCommand(name string) error {
 // CommandRunner provides secure command execution.
 type CommandRunner struct {
 	workDir string
+	env     []string
 }
 
 // NewCommandRunner creates a new command runner.
 func NewCommandRunner(workDir string) *CommandRunner {
 	return &CommandRunner{workDir: workDir}
+}
+
+// WithEnv returns a runner that adds env, as "KEY=value", to each command's environment.
+func (c *CommandRunner) WithEnv(env ...string) *CommandRunner {
+	return &CommandRunner{workDir: c.workDir, env: append(slices.Clone(c.env), env...)}
 }
 
 // command builds an *exec.Cmd for name in the runner's working directory,
@@ -61,6 +69,9 @@ func (c *CommandRunner) command(ctx context.Context, name string, args ...string
 	cmd := exec.CommandContext(ctx, name, args...) // #nosec G204 -- allowlisted command, no shell
 	if c.workDir != "" {
 		cmd.Dir = c.workDir
+	}
+	if len(c.env) > 0 {
+		cmd.Env = append(os.Environ(), c.env...)
 	}
 	return cmd, nil
 }

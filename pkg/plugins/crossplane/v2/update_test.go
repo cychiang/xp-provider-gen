@@ -509,11 +509,12 @@ func TestRunCreateTest_ScaffoldsOnceThenRefuses(t *testing.T) {
 // the stub, and never had the test, must not get one that fails.
 func TestRunUpdateDoesNotAddATestTheProjectLacks(t *testing.T) {
 	const (
-		testFile = "internal/controller/widget/external_test.go"
-		seam     = "internal/provider/options.go"
+		testFile     = "internal/controller/widget/external_test.go"
+		behaviorTest = "test/behavior/widget-pause/chainsaw-test.yaml"
+		seam         = "internal/provider/options.go"
 	)
 	fx := newUpdateFixture(t)
-	for _, rel := range []string{testFile, seam} {
+	for _, rel := range []string{testFile, behaviorTest, seam} {
 		if err := fx.fs.Remove(rel); err != nil {
 			t.Fatalf("removing %s: %v", rel, err)
 		}
@@ -525,10 +526,12 @@ func TestRunUpdateDoesNotAddATestTheProjectLacks(t *testing.T) {
 			t.Fatalf("runUpdate: %v", err)
 		}
 	})
-	if !strings.Contains(out, "Not seeded") || !strings.Contains(out, testFile) {
-		t.Errorf("update does not report that it left out %s:\n%s", testFile, out)
+	for _, rel := range []string{"Not seeded", testFile, behaviorTest} {
+		if !strings.Contains(out, rel) {
+			t.Errorf("update's report of the tests it left out lacks %q:\n%s", rel, out)
+		}
 	}
-	for rel, want := range map[string]bool{testFile: false, seam: true} {
+	for rel, want := range map[string]bool{testFile: false, behaviorTest: false, seam: true} {
 		if got, err := afero.Exists(fx.fs, rel); err != nil || got != want {
 			t.Errorf("%s exists after update = %t (err %v), want %t", rel, got, err, want)
 		}

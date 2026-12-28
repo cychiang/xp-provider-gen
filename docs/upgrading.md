@@ -32,8 +32,8 @@ flowchart TD
 | A file that you did not have | Expected. A release can add one |
 | `external.go`, `client.go`, `options.go`, a `*_types.go` file, `clients.go`, a kind's `config.go`, `AGENTS.md`, or your `Makefile` | A bug. [Report it](https://github.com/cychiang/xp-provider-gen/issues) |
 
-`update` does not add a Go test that you lack, because it would not match your logic. It prints the
-name instead. On upjet, it reports any other missing file of yours and does not create it.
+`update` does not add a Go test or a test in `test/behavior/` that you lack, because it would not
+match your logic. It prints the name instead. On upjet, it reports any other missing file of yours and does not create it.
 
 ## From v0.4.2 or older
 
@@ -53,6 +53,7 @@ name instead. On upjet, it reports any other missing file of yours and does not 
 | `update` says the generator is older | Install the newer one. To downgrade, set `version:` under `crossplane.go.kubebuilder.io` in `PROJECT` to the older version, and commit |
 | `update` prints a line about the `build` submodule | Run the commands it prints if you want that commit. `update` never moves the submodule |
 | Your `go` directive is higher than the generator's | Nothing. `update` keeps the higher one |
+| `update` says it kept a newer dependency | Nothing. One of your dependencies may need it. If your provider does not compile, move the other modules of that family, such as `k8s.io/*`, to the same version |
 | A generated file lost its header | Delete it, commit, and run `update`, which creates it again |
 
 **Never paste the generated header into your own file**, not even in a comment. The header is
