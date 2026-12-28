@@ -152,7 +152,9 @@ demo   True    True     demo            4s
 ```
 
 **Never commit a real Secret.** Keep `examples/` free of credentials, and create the Secret by hand
-or with your secret manager.
+or with your secret manager. `make e2e` uses a cluster of its own, so create the Secret in
+`test/setup.sh` from an environment variable. The kubeconfig of this example does not work there,
+because its address is `127.0.0.1`. Set `source: None` again before you run `make e2e`.
 
 ### When the credentials are wrong
 
@@ -198,6 +200,10 @@ the Terraform provider expects.
 |---|---|---|
 | `Secret` | Tokens, keys, and kubeconfigs | The bytes of the Secret's key |
 | `None` | An identity that the pod already has, such as workload identity | Nothing. Build the client from the pod's identity |
+| `Environment`, `Filesystem` | Upjet only. An environment variable or a file in the provider's pod | The bytes of the variable or the file |
+
+Do not use `InjectedIdentity`. The CRD accepts it, but no generated code handles it, so the resource
+reports an error. Use `None` instead.
 
 A namespaced ProviderConfig can only read a Secret in its own namespace, so one team's
 ProviderConfig cannot read another team's Secret.

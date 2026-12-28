@@ -23,8 +23,8 @@ flowchart TD
 | `site.yml` | Pull requests and pushes to `main` that touch `docs/` or `site/`, by hand | Builds the website and checks its links. On `main`, also deploys it to GitHub Pages |
 | `release.yml` | By hand | Tests, tags, and publishes a release |
 
-"Push" means a push to `main` or `develop`. Each workflow file has its exact paths. The e2e jobs
-upload their logs and `report.json`.
+"Push" means a push to `main` or `develop`. Each workflow file has its exact paths. Each e2e job
+uploads its logs. The jobs in `e2e-native-full.yml` and `e2e-upjet.yml` also upload `report.json`.
 
 To run one by hand:
 
@@ -51,5 +51,5 @@ image is `ghcr.io/cychiang/xp-provider-gen`, for `linux/amd64` and `linux/arm64`
 ## Dependency updates
 
 `renovate.json` has the rules. Renovate updates Go modules, the commit SHAs of the actions, and
-`pkg/versions/dependencies.yaml`. It moves the versions in that file in one pull request, because
-they only compile together.
+`pkg/versions/dependencies.yaml`. It moves the module versions in that file in
+one pull request, because they only compile together.

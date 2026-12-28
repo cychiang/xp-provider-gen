@@ -54,7 +54,7 @@ Security tab. GitHub Actions are pinned to commit SHAs rather than floating tags
 compromised upstream tag cannot silently change what CI executes; Renovate updates those
 digests.
 
-Generated providers deliberately carry no Go `toolchain` directive — see
-[docs/development.md](docs/development.md#dependency-manifest) — so they build with
-whatever Go you have. Keep it current; that is the half of the supply chain this tool
-cannot pin for you.
+Generated providers have no Go `toolchain` directive. `make` sets `GOTOOLCHAIN` to the Go release
+that the generator was tested with, as
+[docs/development.md](docs/development.md#dependency-manifest) says. A newer release reaches your
+provider with `update`. If you set `GOTOOLCHAIN` yourself, keep that Go release current.

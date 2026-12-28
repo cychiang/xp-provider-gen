@@ -271,6 +271,51 @@ NAME     STATUS   AGE   LABELS
 team-a   Active   3s    kubernetes.io/metadata.name=team-a,owner=team-a
 ```
 
+### 6. Give the package access
+
+`make dev` runs the controller with your own rights on the cluster. An installed package has fewer:
+Crossplane lets it use its own kinds, Secrets, and ConfigMaps, but not namespaces. Any provider that
+manages other objects in the cluster it runs in needs this step. Write `test/rbac.yaml`:
+
+```yaml
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: provider-local-namespaces
+rules:
+  - apiGroups: [""]
+    resources: [namespaces]
+    verbs: [get, list, watch, create, update, patch, delete]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: provider-local-namespaces
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: provider-local-namespaces
+subjects:
+  - apiGroup: rbac.authorization.k8s.io
+    kind: Group
+    name: system:serviceaccounts:crossplane-system
+```
+
+Apply it in `test/setup.sh`, above the line that waits for the provider. Delete the comment there that
+says no RBAC setup is needed:
+
+```bash
+${KUBECTL} apply -f "$(dirname "$0")/rbac.yaml"
+```
+
+The seeded `test/behavior/folder-pause` test expects a status field that repeats the spec. A Folder
+has none, so delete that directory. Then
+[update the Bucket's test](testing-your-provider.md#update-the-seeded-chainsaw-test) and run
+`make e2e`.
+
+This binding gives the rights to every service account in `crossplane-system`. That is fine on a test
+cluster. On a shared cluster, bind the role to the provider's own service account.
+
 ## Upjet
 
 Name the Terraform resource, then generate. This example continues the
@@ -287,14 +332,16 @@ make reviewable
 `create api` writes `config/namespace/config.go`, which is yours, and adds the resource to
 `config/zz_resources.go`. `make generate` writes the types, the controllers, and the CRDs. Then
 write `examples/core/namespace.yaml`, starting from
-`examples-generated/namespaced/core/v1alpha1/namespace.yaml`.
+`examples-generated/namespaced/core/v1alpha1/namespace.yaml`. This example also needs
+[access to namespaces](#6-give-the-package-access).
 
 ## Limits
 
 - **Another group.** Use a new `--group`. A provider can serve any number of groups.
 - **The same kind name twice.** `create api` refuses a kind name that the provider already has in
   another group or version, because the kind's folder is named after the kind alone. Use another
-  name, such as `StorageBucket`.
+  name, such as `StorageBucket`. v0.5.0 and older do not refuse it. On native, the second kind
+  then replaces the wiring of the first. On upjet, the second kind gets no configuration.
 - **Undo a `create api`.** If it stopped with an error, nothing was committed. Run
   `git reset --hard && git clean -fd` to remove what it wrote. That also removes your own
   uncommitted edits.

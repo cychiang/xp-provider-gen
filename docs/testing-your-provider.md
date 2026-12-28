@@ -74,6 +74,10 @@ make e2e
 make e2e-clean
 ```
 
+The provider in `make e2e` has fewer rights than in `make dev`. If a resource works with `make dev`
+and never gets Ready in `make e2e`,
+[give the package access](add-a-resource.md#6-give-the-package-access).
+
 ## Add a behavior test
 
 ```bash
