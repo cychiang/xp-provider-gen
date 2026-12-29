@@ -29,9 +29,9 @@ Prerequisites (Go version, gosec, Docker for e2e) are in
 - **Golden ownership test** (`templates/engine/ownership_test.go`) fails on any new template until you add it to `wantOwnership` — deliberate, not a bug.
 - **Prove template changes with a scaffold diff** (an old-vs-new binary's `init` and `create api` output, for both flavors; a git worktree gets the old binary cheaply) — never trust a template read alone.
 - **The same commands give the same files.** The e2e stage `repeat-scaffold` scaffolds twice and compares every byte, so a template or generator must not print a time, a random value or an unsorted map.
-- **`update` never adds a Go test** the project lacks, because a seeded test matches the seeded example logic, not the author's.
+- **`update` never adds a Go test or a behavior test** the project lacks, because a seeded test matches the seeded example logic, not the author's.
 - **`PROJECT`** holds flavor, upjet settings and the provenance `version:` stamp of whichever generator last ran `update`/`init`; a corrupt or unrecognized one is refused, not guessed at.
-- **`pkg/versions/dependencies.yaml`** pins a generated provider's dependencies (Renovate-tracked via a custom manager); `pkg/version/` is this CLI's own version, stamped into PROJECT — don't confuse the two.
+- **`pkg/versions/dependencies.yaml`** pins a generated provider's dependencies (Renovate-tracked via a custom manager); `update` raises a provider to them and never lowers it; `pkg/version/` is this CLI's own version, stamped into PROJECT — don't confuse the two.
 
 ## Testing instructions
 

@@ -133,13 +133,15 @@ flowchart TD
 - **An older generator is refused.** The check compares clean `vX.Y.Z` versions, so a development
   build is never called older. `create api` refuses any release other than
   the one that last updated the project, so that one generator wrote every file.
-- **Go tests are not added.** When the project lacks a `_test.go` file, `update` reports it and does
-  not create it. A seeded test matches the seeded example and not the author's logic.
+- **Tests are not added.** When the project lacks a `_test.go` file or a test in `test/behavior/`,
+  `update` reports it and does not create it. A seeded test matches the seeded example and not the author's logic.
 - **Upjet creates no missing author file.** Some need Terraform settings that PROJECT does not
   hold. `update` lists them.
 - **An orphan** is tracked by git, has the header, and is no longer rendered.
-- **`go.mod` changes in two ways only.** The `go` directive goes up if it is lower, and the pinned
-  dependencies move to the manifest's versions.
+- **`go.mod` changes in two ways only.** The `go` directive and the pinned dependencies go up
+  if they are lower than in the manifest, and a missing dependency is added. `update` never
+  lowers one, because that would also downgrade the author's own dependencies that need the
+  newer version.
 - **The last steps differ.** Native runs `go mod tidy` and then `make reviewable`. Upjet runs only
   `make reviewable`, because tidy cannot resolve packages that `make generate` has not written yet.
 - **`update` does not commit**, so the author reviews one diff.
