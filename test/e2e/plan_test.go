@@ -171,7 +171,7 @@ func TestEachFlavorDeclaresItsStagesInPlanOrder(t *testing.T) {
 	)
 	for flavor, want := range map[string]string{
 		nativeName: "init create-api " + stock + made + lanes + tail,
-		upjetName:  "init create-api " + made + stock + lanes + "tf-bump provider-starts " + tail,
+		upjetName:  "init create-api " + made + stock + lanes + "tf-bump provider-starts pod-credentials " + tail,
 	} {
 		f, err := flavorFor(flavor)
 		if err != nil {
@@ -187,7 +187,7 @@ func TestFastModeRunsExactlyTheDockerFreeStages(t *testing.T) {
 	for flavor, want := range map[string]string{
 		nativeName: "init create-api generate repeat-scaffold user-logic lane-copies update-noop orphan-removal create-api-refresh create-test publish-plan",
 		upjetName: "init create-api generate repeat-scaffold user-logic lane-copies update-noop orphan-removal create-api-refresh create-test publish-plan " +
-			"tf-bump provider-starts",
+			"tf-bump provider-starts pod-credentials",
 	} {
 		t.Run(flavor, func(t *testing.T) {
 			f, err := flavorFor(flavor)

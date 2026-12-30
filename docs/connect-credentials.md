@@ -22,7 +22,7 @@ You write the green box. The generated code reads the ProviderConfig and the Sec
 | Your file | `internal/provider/client.go` | `internal/clients/clients.go` |
 | You get | `cfg.Credentials`, the bytes of the Secret's key | `data`, the same bytes |
 | You return | Your `Client` | The Terraform provider's configuration |
-| Default | An empty client | The Secret's JSON, passed on unchanged |
+| Default | An empty client | The Secret's JSON. A namespaced `ProviderConfig` can only set the keys in `namespacedKeys` |
 
 Crossplane calls this code each time it reconciles a resource, so a changed Secret takes effect at
 the next reconcile.
@@ -190,9 +190,31 @@ kubectl -n crossplane-system create secret generic provider-k8s-creds \
 rm creds.json
 ```
 
-`examples/providerconfig/providerconfig.yaml` already points at the Secret `provider-k8s-creds`, so
-you change no code. Edit `internal/clients/clients.go` only if your Secret has another shape than
-the Terraform provider expects.
+`examples/providerconfig/providerconfig.yaml` already points at the Secret `provider-k8s-creds`.
+Allow its keys in `internal/clients/clients.go`:
+
+```go
+var namespacedKeys = []string{"host", "token", "cluster_ca_certificate"}
+```
+
+Change the rest of the file only if your Secret has another shape than the Terraform provider expects.
+
+### Choose the keys
+
+`namespacedKeys` lists the keys that a namespaced `ProviderConfig` may set. The list starts empty,
+so such a config can only use credentials without keys, `{}`. A `ClusterProviderConfig` and the
+cluster-scoped `ProviderConfig` may set every key, because administrators create them.
+
+Look up each argument in the documentation of your Terraform provider:
+
+| The argument | Allow it |
+|---|---|
+| Is the value of a token, a password, or an access key, or names a region or an account | Yes |
+| Is the address of your API | Only if the provider never sends the pod's own identity to that address |
+| Names a file or a folder, such as `config_path` | No. It is a file in the provider's pod |
+| Runs a command, such as `exec` | No. It runs in the provider's pod |
+
+A resource whose config sets another key reports `Synced=False` and names the key.
 
 ## Choose a source
 
@@ -200,10 +222,17 @@ the Terraform provider expects.
 |---|---|---|
 | `Secret` | Tokens, keys, and kubeconfigs | The bytes of the Secret's key |
 | `None` | An identity that the pod already has, such as workload identity | Nothing. Build the client from the pod's identity |
-| `Environment`, `Filesystem` | Upjet only. An environment variable or a file in the provider's pod | The bytes of the variable or the file |
+| `Environment`, `Filesystem` | Upjet only, and not in a namespaced `ProviderConfig`. An environment variable or a file in the provider's pod | The bytes of the variable or the file |
 
 Do not use `InjectedIdentity`. The CRD accepts it, but no generated code handles it, so the resource
 reports an error. Use `None` instead.
 
 A namespaced ProviderConfig can only read a Secret in its own namespace, so one team's
-ProviderConfig cannot read another team's Secret.
+ProviderConfig cannot read another team's Secret. Its `source` cannot be an environment variable or
+a file of the provider's pod either. With `None`, or with a Secret that sets no credentials, your
+client may still use the pod's own identity. If teams must not share that identity, give it no
+rights in your API, or refuse such a config in your code.
+
+On upjet, use a `ClusterProviderConfig` for `Environment` and `Filesystem`. A cluster-scoped
+resource uses the cluster-scoped `ProviderConfig`, which accepts them too. Let only administrators
+create these two kinds.

@@ -167,6 +167,11 @@ func runUpdate(ctx context.Context, dst afero.Fs, o updateOptions) error {
 		return fmt.Errorf("comparing the build submodule with build_ref: %w\n%s", err, revertAdvice(result.Seeded))
 	}
 
+	warning, err := credentialKeysWarning(dst, meta.Flavor)
+	if err != nil {
+		return fmt.Errorf("%w\n%s", err, revertAdvice(result.Seeded))
+	}
+
 	if err := applyGoDirective(dst, versions.GoVersion); err != nil {
 		return fmt.Errorf("%w\n%s", err, revertAdvice(result.Seeded))
 	}
@@ -186,6 +191,9 @@ func runUpdate(ctx context.Context, dst afero.Fs, o updateOptions) error {
 	fmt.Println("\nUpdate complete. Review the changes with 'git diff' and commit when ready.")
 	if drift != "" {
 		fmt.Println(drift)
+	}
+	if warning != "" {
+		fmt.Println(warning)
 	}
 	return nil
 }

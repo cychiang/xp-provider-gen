@@ -70,6 +70,7 @@ var upjetFlavor = &Flavor{
 	Extra: []Stage{
 		{Name: "tf-bump", Run: stageTerraformBump},
 		{Name: "provider-starts", Run: stageProviderStarts},
+		{Name: "pod-credentials", Run: stagePodCredentials},
 	},
 	Init: slices.Concat(commonInit,
 		[]string{"--upjet", "--terraform-provider=" + tfProvider, "--terraform-provider-version=" + tfFrom}),
@@ -105,11 +106,50 @@ var upjetFlavor = &Flavor{
 			return fmt.Sprintf(`{"spec":{"forProvider":{"data":{"hello":%q}}}}`, value)
 		},
 		ProviderConfig: func(e *Env) error {
-			_, err := e.kubectl("", "apply", "-f", providerConfigYML)
-			return err
+			if _, err := e.kubectl("", "apply", "-f", providerConfigYML); err != nil {
+				return err
+			}
+			return e.assertPodSourcesClusterOnly()
 		},
 		Installed: assertControllersStarted,
 	},
+}
+
+// podSourceConfig is a ProviderConfig of the given kind that reads its
+// credentials from the provider's pod.
+const podSourceConfig = `apiVersion: example.m.com/v1beta1
+kind: %s
+metadata:
+  name: reads-the-pod
+  namespace: default
+spec:
+  credentials:
+    source: %s
+`
+
+// assertPodSourcesClusterOnly requires the API server to refuse the credential
+// sources that read the provider's pod in a namespaced ProviderConfig, and to
+// accept them in a ClusterProviderConfig. The types belong to the author, so a
+// provider that a release scaffolded keeps the CRD it had. pod-credentials
+// covers that provider.
+func (e *Env) assertPodSourcesClusterOnly() error {
+	for _, source := range []string{"Environment", "Filesystem"} {
+		dryRun := func(kind string) (string, error) {
+			return e.kubectl(fmt.Sprintf(podSourceConfig, kind, source), "create", "--dry-run=server", "-f", "-")
+		}
+		if out, err := dryRun("ClusterProviderConfig"); err != nil {
+			return fmt.Errorf("a ClusterProviderConfig with source %s: %w\n%s", source, err, out)
+		}
+		if e.Case.Release() {
+			continue
+		}
+		out, err := dryRun("ProviderConfig")
+		err = refused(out, err, "a namespaced ProviderConfig cannot use", "a ProviderConfig with source "+source)
+		if err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 func upjetCreateAPI(kind string) []string {
@@ -398,6 +438,45 @@ func stageProviderStarts(e *Env) error {
 		return fmt.Errorf("the provider panicked registering its scheme:\n%s", out)
 	}
 	return contains(out, unreachableAPI, "the provider's startup against an unreachable API server")
+}
+
+// credentialTests test the scaffold's own resolve.go and plaintext.go. They are
+// no part of the overlay, because an older release fails them until
+// update-to-head has replaced or added those files.
+var credentialTests = map[string]string{
+	"resolve_test.go":   "internal/clients",
+	"plaintext_test.go": "config",
+}
+
+// stagePodCredentials checks that a user's credentials and text cannot act in
+// the provider's pod.
+func stagePodCredentials(e *Env) error {
+	main, err := e.read(providerMain)
+	if err != nil {
+		return err
+	}
+	if err := contains(main, "config.PlainTextSetup(", providerMain); err != nil {
+		return err
+	}
+	for name, dir := range credentialTests {
+		// #nosec G304 -- fixed names in this repository
+		b, err := os.ReadFile(filepath.Join(e.Repo, "test/e2e/testdata", name))
+		if err != nil {
+			return err
+		}
+		if err := e.write(filepath.Join(dir, name), b); err != nil {
+			return err
+		}
+	}
+	if _, err := e.exec(e.Dir, "", "go", "test", "-count=1", "./internal/clients/", "./config/"); err != nil {
+		return err
+	}
+	for name, dir := range credentialTests {
+		if err := os.Remove(e.path(filepath.Join(dir, name))); err != nil {
+			return err
+		}
+	}
+	return nil
 }
 
 // assertControllersStarted waits for the deployed provider to log that it

@@ -8,8 +8,11 @@ package clients
 import (
 	"context"
 	"encoding/json"
+	"maps"
+	"slices"
 
 	"github.com/crossplane/crossplane-runtime/v2/pkg/resource"
+	xpv2 "github.com/crossplane/crossplane/apis/v2/core/v2"
 	"github.com/pkg/errors"
 	"k8s.io/apimachinery/pkg/types"
 	"sigs.k8s.io/controller-runtime/pkg/client"
@@ -23,6 +26,8 @@ const (
 	errNoProviderConfig     = "no providerConfigRef provided"
 	errGetProviderConfig    = "cannot get referenced ProviderConfig"
 	errTrackUsage           = "cannot track ProviderConfig usage"
+	errCredentialKey        = "a namespaced ProviderConfig cannot set the credentials key %q: use a ClusterProviderConfig, or ask the provider's author to allow the key"
+	errPodCredentials       = "a namespaced ProviderConfig cannot use the source %s, because it reads the provider's pod: use a Secret in its namespace, or a ClusterProviderConfig"
 )
 
 // toSharedPCSpec converts a cluster-scoped ProviderConfig spec into the
@@ -39,6 +44,26 @@ func toSharedPCSpec(pc *clusterv1beta1.ProviderConfig) (*namespacedv1beta1.Provi
 	var mSpec namespacedv1beta1.ProviderConfigSpec
 	err = json.Unmarshal(data, &mSpec)
 	return &mSpec, err
+}
+
+// CheckCredentialKeys refuses a namespaced ProviderConfig whose credentials set a
+// key that is not in allowed. A Terraform provider can have arguments that name a
+// file or run a command, and both would happen in the provider's pod. The two
+// cluster-scoped kinds may set every key. The error names the key, not its value.
+func CheckCredentialKeys(mg resource.Managed, creds map[string]any, allowed []string) error {
+	modern, ok := mg.(resource.ModernManaged)
+	if !ok {
+		return nil
+	}
+	if ref := modern.GetProviderConfigReference(); ref != nil && ref.Kind == namespacedv1beta1.ClusterProviderConfigKind {
+		return nil
+	}
+	for _, key := range slices.Sorted(maps.Keys(creds)) {
+		if !slices.Contains(allowed, key) {
+			return errors.Errorf(errCredentialKey, key)
+		}
+	}
+	return nil
 }
 
 func resolveProviderConfig(ctx context.Context, crClient client.Client, mg resource.Managed) (*namespacedv1beta1.ProviderConfigSpec, error) {
@@ -96,6 +121,12 @@ func resolveModern(ctx context.Context, crClient client.Client, mg resource.Mode
 	switch pc := pcObj.(type) {
 	case *namespacedv1beta1.ProviderConfig:
 		pcSpec = pc.Spec
+		// These sources read the provider's pod. If a namespaced config could use
+		// them, any namespace could use credentials that belong to the provider.
+		// The CRD refuses them too, but not in an object stored earlier.
+		if s := pcSpec.Credentials.Source; s == xpv2.CredentialsSourceEnvironment || s == xpv2.CredentialsSourceFilesystem {
+			return nil, errors.Errorf(errPodCredentials, s)
+		}
 		if pcSpec.Credentials.SecretRef != nil {
 			pcSpec.Credentials.SecretRef.Namespace = mg.GetNamespace()
 		}
