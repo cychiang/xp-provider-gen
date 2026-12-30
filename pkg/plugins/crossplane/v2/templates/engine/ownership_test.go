@@ -97,6 +97,7 @@ var wantOwnershipUpjet = map[string]bool{
 	"cmd/generator/main.go":                                   true,
 	"cmd/provider/main.go":                                    true,
 	"config/KIND/config.go":                                   false,
+	"config/plaintext.go":                                     true,
 	"config/provider.go":                                      true,
 	"examples/providerconfig/providerconfig.yaml":             false,
 	"hack/boilerplate.go.txt":                                 false,

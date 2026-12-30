@@ -639,7 +639,11 @@ func stageUpdateToHead(e *Env) error {
 	if err := e.commit("simulate a go directive older than head's"); err != nil {
 		return err
 	}
-	if _, err := e.head("update"); err != nil {
+	out, err := e.head("update")
+	if err != nil {
+		return err
+	}
+	if err := e.assertKeysWarning(out); err != nil {
 		return err
 	}
 	if err := e.measureUpgrade(userOwned, wantGo); err != nil {
@@ -649,6 +653,23 @@ func stageUpdateToHead(e *Env) error {
 		return err
 	}
 	return e.commit("update to head")
+}
+
+// assertKeysWarning requires update to warn exactly when the author of an upjet
+// provider does not check the credentials keys yet.
+func (e *Env) assertKeysWarning(out string) error {
+	if e.F.Name != upjetName {
+		return nil
+	}
+	src, err := e.read(clientsGo)
+	if err != nil {
+		return err
+	}
+	const check = "CheckCredentialKeys"
+	if want, got := !strings.Contains(src, check+"("), strings.Contains(out, "does not call "+check); got != want {
+		return fmt.Errorf("update warned about the credentials keys: %t, want %t:\n%s", got, want, out)
+	}
+	return nil
 }
 
 // measureUpgrade takes every upgrade count before it fails on any, so a report

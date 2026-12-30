@@ -60,5 +60,6 @@ func build(scoped ...ujconfig.ProviderOption) *ujconfig.Provider {
 	}
 
 	pc.ConfigureResources()
+	plainTextArguments(pc)
 	return pc
 }

@@ -65,8 +65,10 @@ Run it again after each `create api` and after each change under `config/`.
 ## 4. Map your credentials
 
 `internal/clients/clients.go` turns a ProviderConfig into the Terraform provider's configuration.
-The credentials Secret holds that configuration as JSON. Change `clients.go` if your provider
-expects another shape. [Connect credentials](connect-credentials.md#upjet-use-a-service-account-token)
+The credentials Secret holds that configuration as JSON. List the keys that a namespaced
+`ProviderConfig` may set in `namespacedKeys`. The list starts empty, and
+[Choose the keys](connect-credentials.md#choose-the-keys) helps you fill it. Change the rest of
+`clients.go` if your provider expects another shape. [Connect credentials](connect-credentials.md#upjet-use-a-service-account-token)
 has a complete example.
 
 Upjet generates cluster-scoped and namespaced resources, so the project has ProviderConfigs for
@@ -78,9 +80,9 @@ both:
 | Cluster | `ProviderConfig` | `apis/cluster/v1beta1` |
 
 The API group of a namespaced resource has an extra `m`. For the domain `example.com`, it is
-`core.example.m.com`. Credentials come from a Secret, a file, or an environment
-variable. The Secret of a namespaced `ProviderConfig` must be in the resource's own namespace. The
-two cluster-scoped kinds can name a Secret in any namespace.
+`core.example.m.com`. A namespaced `ProviderConfig` takes its credentials from a Secret in the
+resource's own namespace. The two cluster-scoped kinds can name a Secret in any namespace, or an
+environment variable or a file in the provider's pod.
 `examples/providerconfig/providerconfig.yaml` has a `ProviderConfig` for each scope.
 
 ## 5. Build and deploy

@@ -1,6 +1,7 @@
 # The credentials Secret holds the Terraform provider's configuration as JSON.
-# internal/clients/clients.go passes it straight through, so its keys are the
-# arguments the "{{ .TerraformProvider }}" provider accepts.
+# Its keys are the arguments the "{{ .TerraformProvider }}" provider accepts. A
+# namespaced ProviderConfig may only set those in namespacedKeys, in
+# internal/clients/clients.go.
 apiVersion: v1
 kind: Secret
 metadata:

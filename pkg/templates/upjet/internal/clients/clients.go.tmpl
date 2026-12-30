@@ -23,6 +23,12 @@ const (
 	errUnmarshalCredentials = "cannot unmarshal credentials as JSON"
 )
 
+// namespacedKeys are the keys that the credentials of a namespaced ProviderConfig
+// may set. Add the arguments of your Terraform provider that every team may
+// choose, such as a token. Never add one that names a file or runs a command: it
+// would act in the provider's pod.
+var namespacedKeys = []string{}
+
 // TerraformSetupBuilder returns the setup every generated controller uses to
 // talk to Terraform.
 func TerraformSetupBuilder(version, providerSource, providerVersion string) terraform.SetupFn {
@@ -51,6 +57,10 @@ func TerraformSetupBuilder(version, providerSource, providerVersion string) terr
 			if err := json.Unmarshal(data, &creds); err != nil {
 				return ps, errors.Wrap(err, errUnmarshalCredentials)
 			}
+		}
+
+		if err := CheckCredentialKeys(mg, creds, namespacedKeys); err != nil {
+			return ps, err
 		}
 
 		// The credentials JSON is passed straight to the Terraform provider as

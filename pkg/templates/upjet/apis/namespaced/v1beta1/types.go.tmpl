@@ -38,6 +38,10 @@ type ProviderConfig struct {
 	metav1.TypeMeta   `json:",inline"`
 	metav1.ObjectMeta `json:"metadata,omitempty"`
 
+	// The Environment and Filesystem sources read the provider's pod, so only a
+	// ClusterProviderConfig may use them. Otherwise any namespace's config could
+	// reach credentials that it does not own.
+	// +kubebuilder:validation:XValidation:rule="!(self.credentials.source in ['Environment', 'Filesystem'])",message="a namespaced ProviderConfig cannot use the Environment or Filesystem source: use a Secret in its namespace, or a ClusterProviderConfig"
 	Spec   ProviderConfigSpec   `json:"spec"`
 	Status ProviderConfigStatus `json:"status,omitempty"`
 }
