@@ -51,6 +51,9 @@ spec:
 A new package on GitHub is private. Make it public in its settings on GitHub, or give the Provider
 a `packagePullSecrets` entry.
 
+Installing a new version restarts the provider. For an upjet provider, first read
+[Before you restart the provider](upjet-provider.md#8-before-you-restart-the-provider).
+
 ## Change where it goes
 
 | You want | Do this |

@@ -197,6 +197,32 @@ environment, because that value would win over the Makefile.
 The generator sets the version of the Terraform CLI, and `make` refuses 1.6.0 or later. Those
 versions have the BSL license.
 
+## 8. Before you restart the provider
+
+**If the provider restarts while a resource is being deleted, the external resource can stay.** The
+resource disappears from Kubernetes, and nothing reports an error. In a cloud, the external resource
+can go on costing money. Installing a new version of the provider restarts it too.
+
+The cause is in Upjet, in [issue 803](https://github.com/crossplane/upjet/issues/803). A fix is
+proposed in [pull request 807](https://github.com/crossplane/upjet/pull/807). In our test, a native
+provider deleted its external resource after the same steps.
+
+Before a planned restart, list the resources that are being deleted:
+
+```bash
+kubectl get managed -A -o json | jq -r '.items[]
+  | select(.metadata.deletionTimestamp)
+  | "\(.kind) \(.metadata.namespace // "-") \(.metadata.name) \(.metadata.annotations["crossplane.io/external-name"])"'
+```
+
+1. Wait until the list is empty. Do not delete resources until the new pod is ready and has
+   reconciled them.
+2. If you cannot wait, save the list. The last column is the external name.
+3. After the restart, look for each saved name in your API. Delete what is left there by hand.
+
+After an unplanned restart there is no list. Compare the external resources in your API with the
+external names that `kubectl get managed -A` shows.
+
 ## What you own
 
 | Yours | Generated |
