@@ -30,6 +30,8 @@ type Flavor struct {
 	// below. Extra are the stages one flavor adds after create-test.
 	Scaffold, CreateAPIStage, Generate, UserLogic func(*Env) error
 	Extra                                         []Stage
+	// LiveExtra are the stages one flavor adds at the end, with its provider deployed.
+	LiveExtra []Stage
 	// Init and CreateAPI are the arguments the scaffold is made with.
 	Init      []string
 	CreateAPI func(kind string) []string
@@ -110,7 +112,7 @@ func (f *Flavor) Stages() []Stage {
 		Stage{Name: "cluster-up", Needs: docker, Lane: laneCluster, Run: inLaneCopy(stageClusterUp)},
 	)
 	stages = append(stages, f.Extra...)
-	return append(stages,
+	stages = append(stages,
 		Stage{Name: "build-xpkg", Needs: docker, Run: func(e *Env) error { return e.make("build") }},
 		Stage{Name: "install-in-kind", Needs: docker, Join: laneCluster, Run: stageInstallInKind},
 		Stage{Name: "provider-config", Needs: docker, Run: func(e *Env) error { return e.F.Live.ProviderConfig(e) }},
@@ -120,4 +122,5 @@ func (f *Flavor) Stages() []Stage {
 		Stage{Name: "mr-delete", Needs: docker, Run: stageMRDelete},
 		Stage{Name: "external-gone", Needs: docker, Run: stageExternalGone},
 	)
+	return append(stages, f.LiveExtra...)
 }

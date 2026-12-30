@@ -19,7 +19,7 @@ const (
 	makeFragment   = "hack/xp-provider-gen.mk"
 	configProvider = "config/provider.go"
 	configZZ       = "config/zz_resources.go"
-	probeConfig    = "config/secret/config.go"
+	probeConfig    = "config/serviceaccount/config.go"
 )
 
 var (

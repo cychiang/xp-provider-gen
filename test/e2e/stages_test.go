@@ -216,7 +216,7 @@ func TestUpjetOutputIsLeftOutOfTheUserOwnedCheckButAuthorFilesAreNot(t *testing.
 			t.Errorf("%s is upjet's generated output and was not left out", rel)
 		}
 	}
-	for _, rel := range []string{author, "config/secret/config.go", "docs/schema.json", "examples/core/configmap.yaml"} {
+	for _, rel := range []string{author, "config/serviceaccount/config.go", "docs/schema.json", "examples/core/configmap.yaml"} {
 		if isGeneratedOutput(rel) {
 			t.Errorf("%s is the author's and was left out", rel)
 		}
@@ -253,8 +253,8 @@ func TestAssertBumpedAcceptsOnlyTheVersionReplacedInTheMakefile(t *testing.T) {
 
 func TestUpjetCreateAPINamesTheTerraformResource(t *testing.T) {
 	for kind, want := range map[string]string{
-		probeKind: "--terraform-resource=kubernetes_secret", configMapKind: "--terraform-resource=kubernetes_config_map",
-		volumeKind: "--terraform-resource=kubernetes_secret",
+		probeKind: "--terraform-resource=kubernetes_service_account", configMapKind: "--terraform-resource=kubernetes_config_map",
+		volumeKind: "--terraform-resource=kubernetes_service_account",
 	} {
 		if args := upjetCreateAPI(kind); !slices.Contains(args, want) || !slices.Contains(args, "--kind="+kind) {
 			t.Errorf("create api for %s is %v, want %s", kind, args, want)
@@ -263,7 +263,7 @@ func TestUpjetCreateAPINamesTheTerraformResource(t *testing.T) {
 }
 
 func TestUnstartedControllersNamesTheKindsNoStartLineMentions(t *testing.T) {
-	logs := `{"msg":"Starting Controller","controller":"managed/secret.core.example.m.com"}
+	logs := `{"msg":"Starting Controller","controller":"managed/serviceaccount.core.example.m.com"}
 {"msg":"Starting Controller","controller":"providerconfig/config.example.m.com"}
 {"msg":"Starting workers","controller":"managed/configmap.core.example.m.com"}`
 	got := unstartedControllers(logs, []string{probeKind, configMapKind})
