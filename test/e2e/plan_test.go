@@ -171,7 +171,7 @@ func TestEachFlavorDeclaresItsStagesInPlanOrder(t *testing.T) {
 	)
 	for flavor, want := range map[string]string{
 		nativeName: "init create-api " + stock + made + lanes + tail,
-		upjetName:  "init create-api " + made + stock + lanes + "tf-bump provider-starts pod-credentials " + tail,
+		upjetName:  "init create-api " + made + stock + lanes + "tf-bump provider-starts scaffold-tests " + tail + " init-provider",
 	} {
 		f, err := flavorFor(flavor)
 		if err != nil {
@@ -187,7 +187,7 @@ func TestFastModeRunsExactlyTheDockerFreeStages(t *testing.T) {
 	for flavor, want := range map[string]string{
 		nativeName: "init create-api generate repeat-scaffold user-logic lane-copies update-noop orphan-removal create-api-refresh create-test publish-plan",
 		upjetName: "init create-api generate repeat-scaffold user-logic lane-copies update-noop orphan-removal create-api-refresh create-test publish-plan " +
-			"tf-bump provider-starts pod-credentials",
+			"tf-bump provider-starts scaffold-tests",
 	} {
 		t.Run(flavor, func(t *testing.T) {
 			f, err := flavorFor(flavor)
@@ -218,6 +218,9 @@ func TestEveryFlavorsStagesNeedDockerExactlyWhereTheClusterIsUsed(t *testing.T) 
 			}
 		}
 		want := "stock-clone stock-e2e cluster-up build-xpkg install-in-kind provider-config mr-ready-synced mr-update drift-corrected mr-delete external-gone"
+		if flavor == upjetName {
+			want += " init-provider"
+		}
 		if got := strings.Join(docker, " "); got != want {
 			t.Errorf("%s stages needing docker\n got %v\nwant %s", flavor, got, want)
 		}

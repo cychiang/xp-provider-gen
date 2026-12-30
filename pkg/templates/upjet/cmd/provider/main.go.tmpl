@@ -77,6 +77,7 @@ func main() {
 
 		enableSecretCache        = app.Flag("enable-secret-cache", "Cache every Secret the provider reads. Turn it off with --no-enable-secret-cache to read them from the API server each time, which uses less memory and more API calls.").Default("true").Envar("ENABLE_SECRET_CACHE").Bool()
 		enableManagementPolicies = app.Flag("enable-management-policies", "Enable support for Management Policies.").Default("true").Envar("ENABLE_MANAGEMENT_POLICIES").Bool()
+		enableInitProvider       = app.Flag("enable-init-provider", "Pass spec.initProvider to Terraform. It needs management policies. Some existing resources can stop syncing, so first read https://github.com/cychiang/xp-provider-gen/blob/main/docs/upjet-provider.md#9-initial-values-with-initprovider").Default("false").Envar("ENABLE_INIT_PROVIDER").Bool()
 		enableChangeLogs         = app.Flag("enable-changelogs", "Enable support for capturing change logs during reconciliation.").Default("false").Envar("ENABLE_CHANGE_LOGS").Bool()
 
 		certsDirSet = false
@@ -173,6 +174,20 @@ func main() {
 	metrics.Registry.MustRegister(metricRecorder)
 	metrics.Registry.MustRegister(stateMetrics)
 
+	// The workspace store has flags of its own. It reads only this one, to decide
+	// whether it passes spec.initProvider to Terraform.
+	storeFlags := &feature.Flags{}
+	setup := config.PlainTextSetup(clients.TerraformSetupBuilder(*terraformVersion, *providerSource, *providerVersion))
+	if *enableInitProvider && *enableManagementPolicies {
+		storeFlags.Enable(features.EnableBetaManagementPolicies)
+		log.Info("Passing spec.initProvider to Terraform")
+	} else {
+		setup = config.LogIgnoredInitProvider(log, setup)
+	}
+	if *enableInitProvider && !*enableManagementPolicies {
+		log.Info("--enable-init-provider has no effect, because management policies are off")
+	}
+
 	// newControllerOptions builds the shared tjcontroller.Options for a scope,
 	// so the cluster and namespaced scopes cannot drift apart.
 	newControllerOptions := func(provider *ujconfig.Provider) tjcontroller.Options {
@@ -192,8 +207,8 @@ func main() {
 			Provider: provider,
 			// use the following WorkspaceStoreOption to enable the shared gRPC mode
 			// terraform.WithProviderRunner(terraform.NewSharedProvider(log, os.Getenv("TERRAFORM_NATIVE_PROVIDER_PATH"), terraform.WithNativeProviderArgs("-debuggable")))
-			WorkspaceStore: terraform.NewWorkspaceStore(log),
-			SetupFn:        config.PlainTextSetup(clients.TerraformSetupBuilder(*terraformVersion, *providerSource, *providerVersion)),
+			WorkspaceStore: terraform.NewWorkspaceStore(log, terraform.WithFeatures(storeFlags)),
+			SetupFn:        setup,
 			StartWebhooks:  *certsDir != "",
 		}
 	}

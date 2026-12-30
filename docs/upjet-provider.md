@@ -223,6 +223,77 @@ kubectl get managed -A -o json | jq -r '.items[]
 After an unplanned restart there is no list. Compare the external resources in your API with the
 external names that `kubectl get managed -A` shows.
 
+## 9. Initial values with initProvider
+
+`spec.initProvider` holds values that Terraform sets when it creates the external resource. **The
+provider ignores them unless the person who installs it turns them on.** While they are off, the
+provider logs `Ignoring spec.initProvider` once for each resource that has them.
+
+They are off by default because some existing resources stop syncing when you turn them on.
+
+### Check your resources first
+
+List every resource that sets `initProvider`:
+
+```bash
+kubectl get managed -A -o json | jq -r '.items[]
+  | select((.spec.initProvider // {}) != {})
+  | "\(.kind) \(.metadata.namespace // "-") \(.metadata.name)"'
+```
+
+Look for these two cases in each one:
+
+| In the resource | Example | Change it before you turn the values on |
+|---|---|---|
+| A Terraform set that has more entries in `initProvider` than in `forProvider`, or fields that `forProvider` lacks | `secret: [{name: a}]` in `forProvider`, and `secret: [{name: a}, {name: b}]` in `initProvider` | Remove the set from `initProvider`, or give `forProvider` the same entries. The second changes the external resource |
+| A map key in `initProvider` that contains `${` or `%{` | `data: {"${x}": "1"}` | Remove the key |
+
+- The Terraform provider's documentation calls such a field `Block Set` or, for example, `Set of
+  String`. The cause is in Upjet, in [issue 299](https://github.com/crossplane/upjet/issues/299).
+- `forProvider` can hold entries that nobody wrote there, because the provider copies values from
+  the external resource into it. So look at the resource in the cluster, not at your manifest.
+
+If you miss one, it reports `Synced=False` and you cannot delete it. Its external resource stays as
+it is. Make the same change then, and the resource recovers.
+
+### Turn the values on
+
+Create a `DeploymentRuntimeConfig`, and name it in the `Provider`:
+
+```yaml
+apiVersion: pkg.crossplane.io/v1beta1
+kind: DeploymentRuntimeConfig
+metadata:
+  name: init-provider
+spec:
+  deploymentTemplate:
+    spec:
+      selector: {}
+      template:
+        spec:
+          containers:
+            - name: package-runtime
+              args: ["--enable-init-provider"]
+```
+
+```bash
+kubectl patch provider.pkg provider-k8s --type merge \
+  -p '{"spec":{"runtimeConfigRef":{"name":"init-provider"}}}'
+```
+
+This restarts the provider, so read [Before you restart the provider](#8-before-you-restart-the-provider)
+first. If the provider already has a runtime config, add the argument there instead. The switch
+applies to the whole provider, and has no effect together with `--no-enable-management-policies`.
+
+- A new resource gets the values when its external resource is created. An existing one does not.
+- When both fields set the same map, a key that only `initProvider` has stays as it is when someone
+  changes it later. The provider can copy other fields into `forProvider` after creation. It then keeps them at that value.
+- A Secret reference in `initProvider` works with either setting.
+
+To turn the values off again, remove the argument. That also frees a resource that is stuck. It can
+change external resources: when both fields set the same map, Terraform removes the keys that only
+`initProvider` has.
+
 ## What you own
 
 | Yours | Generated |

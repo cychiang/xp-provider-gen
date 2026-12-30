@@ -18,9 +18,10 @@ const (
 	tfFrom            = "2.37.1"
 	tfTo              = "2.38.0"
 	upjetGroup        = "core"
-	probeKind         = "Secret"
+	probeKind         = "ServiceAccount"
 	configMapKind     = "ConfigMap"
-	probeResource     = "kubernetes_secret"
+	sensitiveKind     = "Secret"
+	probeResource     = "kubernetes_service_account"
 	configMapResource = "kubernetes_config_map"
 	crossplaneNS      = "crossplane-system"
 	providerConfigYML = "examples/providerconfig/providerconfig.yaml"
@@ -54,6 +55,8 @@ var (
 	tfCLIVersion   = regexp.MustCompile(`(?m)^export TERRAFORM_VERSION\s*\?*=\s*(\S+)$`)
 	upjetResources = map[string]string{
 		probeKind: probeResource, configMapKind: configMapResource, volumeKind: probeResource,
+		// This one has a field that comes from a Secret.
+		sensitiveKind: "kubernetes_secret",
 	}
 	upjetSeams = []string{
 		clientsGo, "internal/clients/user.go", "internal/clients/user_test.go",
@@ -70,12 +73,15 @@ var upjetFlavor = &Flavor{
 	Extra: []Stage{
 		{Name: "tf-bump", Run: stageTerraformBump},
 		{Name: "provider-starts", Run: stageProviderStarts},
-		{Name: "pod-credentials", Run: stagePodCredentials},
+		{Name: "scaffold-tests", Run: stageScaffoldTests},
+	},
+	LiveExtra: []Stage{
+		{Name: "init-provider", Needs: []Capability{CapDocker}, Run: stageInitProvider},
 	},
 	Init: slices.Concat(commonInit,
 		[]string{"--upjet", "--terraform-provider=" + tfProvider, "--terraform-provider-version=" + tfFrom}),
 	CreateAPI:    upjetCreateAPI,
-	Kinds:        []string{probeKind, configMapKind},
+	Kinds:        []string{probeKind, configMapKind, sensitiveKind},
 	ProbeKind:    probeKind,
 	TestKind:     configMapKind,
 	ToolProbe:    configZZ,
@@ -130,7 +136,7 @@ spec:
 // assertPodSourcesClusterOnly requires the API server to refuse the credential
 // sources that read the provider's pod in a namespaced ProviderConfig, and to
 // accept them in a ClusterProviderConfig. The types belong to the author, so a
-// provider that a release scaffolded keeps the CRD it had. pod-credentials
+// provider that a release scaffolded keeps the CRD it had. scaffold-tests
 // covers that provider.
 func (e *Env) assertPodSourcesClusterOnly() error {
 	for _, source := range []string{"Environment", "Filesystem"} {
@@ -440,17 +446,18 @@ func stageProviderStarts(e *Env) error {
 	return contains(out, unreachableAPI, "the provider's startup against an unreachable API server")
 }
 
-// credentialTests test the scaffold's own resolve.go and plaintext.go. They are
-// no part of the overlay, because an older release fails them until
-// update-to-head has replaced or added those files.
-var credentialTests = map[string]string{
-	"resolve_test.go":   "internal/clients",
-	"plaintext_test.go": "config",
+// scaffoldTests test the scaffold's own files. They are no part of the overlay,
+// because an older release fails them until update-to-head has replaced or added
+// those files.
+var scaffoldTests = map[string]string{
+	"resolve_test.go":      "internal/clients",
+	"plaintext_test.go":    "config",
+	"initprovider_test.go": "config",
 }
 
-// stagePodCredentials checks that a user's credentials and text cannot act in
-// the provider's pod.
-func stagePodCredentials(e *Env) error {
+// stageScaffoldTests checks that a user's credentials and text cannot act in the
+// provider's pod, and that the provider says when it ignores initProvider.
+func stageScaffoldTests(e *Env) error {
 	main, err := e.read(providerMain)
 	if err != nil {
 		return err
@@ -458,7 +465,7 @@ func stagePodCredentials(e *Env) error {
 	if err := contains(main, "config.PlainTextSetup(", providerMain); err != nil {
 		return err
 	}
-	for name, dir := range credentialTests {
+	for name, dir := range scaffoldTests {
 		// #nosec G304 -- fixed names in this repository
 		b, err := os.ReadFile(filepath.Join(e.Repo, "test/e2e/testdata", name))
 		if err != nil {
@@ -471,7 +478,7 @@ func stagePodCredentials(e *Env) error {
 	if _, err := e.exec(e.Dir, "", "go", "test", "-count=1", "./internal/clients/", "./config/"); err != nil {
 		return err
 	}
-	for name, dir := range credentialTests {
+	for name, dir := range scaffoldTests {
 		if err := os.Remove(e.path(filepath.Join(dir, name))); err != nil {
 			return err
 		}
